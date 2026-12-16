@@ -1,0 +1,77 @@
+import { z } from "zod";
+import { plannedSetSchema } from "./plan";
+
+/**
+ * Protocol the app exports after a workout, for the AI trainer.
+ * Documented in docs/schema.md. Export itself comes in a later feature;
+ * the schema lives here so the trainer prompt and the app share one contract.
+ */
+export const PROTOCOL_SCHEMA_ID = "atlas.protocol/v1";
+
+const score = z.number().int().min(1).max(5);
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+
+export const loggedSetSchema = z
+  .object({
+    kind: z.enum(["warmup", "working", "backoff", "drop", "amrap"]).default("working"),
+    planned: z.union([plannedSetSchema, z.null()]).optional(),
+    reps: z.number().int().min(0).max(200).nullable(),
+    duration_s: z.number().int().min(0).max(7200).optional(),
+    weight_kg: z.number().min(0).max(500).nullable(),
+    rpe: z.number().min(1).max(10).nullable().optional(),
+    rest_s: z.number().int().min(0).max(3600).nullable().optional(),
+    note: optionalText(300),
+  })
+  .strict();
+
+export const loggedStrengthSchema = z
+  .object({
+    type: z.literal("strength"),
+    name: z.string().trim().min(1).max(120),
+    status: z.enum(["done", "partial", "skipped", "replaced"]),
+    replaced_with: optionalText(120),
+    sets: z.array(loggedSetSchema).max(30),
+    notes: optionalText(500),
+  })
+  .strict();
+
+export const loggedCardioSchema = z
+  .object({
+    type: z.literal("cardio"),
+    name: z.string().trim().min(1).max(120),
+    status: z.enum(["done", "partial", "skipped", "replaced"]),
+    replaced_with: optionalText(120),
+    duration_min: z.number().min(0).max(600).nullable(),
+    distance_km: z.number().min(0).max(300).nullable().optional(),
+    avg_hr: z.number().int().min(30).max(230).nullable().optional(),
+    max_hr: z.number().int().min(30).max(230).nullable().optional(),
+    notes: optionalText(500),
+  })
+  .strict();
+
+export const protocolSchema = z
+  .object({
+    schema: z.literal(PROTOCOL_SCHEMA_ID),
+    workout_title: z.string().trim().min(1).max(120),
+    date: z.iso.date(),
+    started_at: z.iso.datetime({ offset: true }),
+    finished_at: z.iso.datetime({ offset: true }),
+    duration_min: z.number().int().min(0).max(600),
+    days_since_last: z.number().int().min(0).nullable(),
+    checkin: z
+      .object({
+        sleep: score,
+        energy: score,
+        soreness: score,
+        pain: optionalText(300),
+        note: optionalText(500),
+      })
+      .strict(),
+    exercises: z.array(z.discriminatedUnion("type", [loggedStrengthSchema, loggedCardioSchema])),
+    session_rpe: z.number().min(1).max(10).nullable(),
+    notes: optionalText(2000),
+  })
+  .strict();
+
+export type LoggedSet = z.infer<typeof loggedSetSchema>;
+export type Protocol = z.infer<typeof protocolSchema>;

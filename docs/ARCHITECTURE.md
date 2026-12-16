@@ -18,7 +18,7 @@ GitHub (repo, PR) ← Claude Code píše kód
 2. **UI:** React 19 + TypeScript, Tailwind CSS v4 + shadcn/ui. Tmavý vzhled s limetkovým akcentem (`#C6F24E`), tokeny v `src/app/globals.css`.
 3. **Aplikace / backend:** Next.js 16 App Router. Stránky v `src/app`, přihlášené obrazovky ve skupině `src/app/(app)`, serverové akce vedle stránek (`actions.ts`).
 4. **Hosting:** Vercel, náhledová URL pro každé PR, produkce z `main`.
-5. **Data:** Supabase Postgres s Row Level Security.
+5. **Data:** Supabase Postgres s Row Level Security. Migrace v `supabase/migrations/` (spouští se ručně v SQL Editoru). Přístup k datům přes `src/lib/data/`, JSON formáty plánu a protokolu jako zod schémata v `src/lib/schemas/` (popis `docs/schema.md`).
 6. **Přihlášení:** Supabase Auth, e-mail + heslo. Registrace vypnutá, účet existuje jen jeden.
 7. **Soubory:** Supabase Storage (až bude potřeba).
 8. **Plánované úlohy:** Vercel Cron nebo Supabase Edge Functions (až bude potřeba).
