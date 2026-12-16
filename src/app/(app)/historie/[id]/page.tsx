@@ -17,6 +17,7 @@ import {
   timeLabel,
 } from "@/lib/workout/protocol-text";
 import { cn } from "@/lib/utils";
+import { DeleteWorkout } from "./delete-button";
 import { ExportPanel } from "./export-panel";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
@@ -84,6 +85,8 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           Pauza = čas od dokončení série do dokončení další. U výdrží a kardia se odečte jejich délka, u sérií na
           opakování je v ní i provedení další série (obvykle 20–60 s).
         </p>
+
+        <DeleteWorkout id={session.id} />
       </div>
     </>
   );
