@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { WorkoutCalendar } from "@/components/progress/calendar";
 import { Frequency } from "@/components/progress/frequency";
@@ -26,6 +26,12 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historie
   return (
     <>
       <PageHeader title="Historie" />
+      {query.smazano ? (
+        <p className="mb-4 flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium">
+          <Trash2 className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          Trénink smazaný.
+        </p>
+      ) : null}
       {days.ok && workouts.length ? (
         <div className="mb-6 flex flex-col gap-4">
           <WorkoutCalendar month={month} today={today} workouts={workouts} firstMonth={firstMonth} />

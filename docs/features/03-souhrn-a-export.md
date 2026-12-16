@@ -9,7 +9,8 @@ Po dokončení tréninku ukáže souhrn a protokol `atlas.protocol/v1` pro tren�
   - dlaždice: čas, počet sérií, objem (kg × opakování), celkové RPE, průměrná pauza mezi sériemi, průměrná pauza mezi cviky,
   - **Protokol pro trenéra**: „Sdílet“ (Web Share API → v Androidu vybrat Claude), „Kopírovat JSON“, „Kopírovat text“, rozbalovací „Zobrazit JSON“. Na počítači bez sdílení zůstanou jen kopírovací tlačítka,
   - cviky ve skutečném pořadí: každá série s pauzou po ní a plánem pro srovnání („pauza 2:15 (plán 2:00)“), u poslední série „pauza před dalším cvikem 3:10“,
-  - check-in a poznámky, vysvětlivka, jak se pauza měří.
+  - check-in a poznámky, vysvětlivka, jak se pauza měří,
+  - dole **Smazat trénink** (druhé klepnutí potvrdí). Smaže trénink i jeho série (`on delete cascade`), takže zmizí i z grafů a kalendáře. Pak se vrátí do Historie s hláškou „Trénink smazaný“. Plán ve frontě se nevrací.
 - **Historie (`/historie`)**: seznam dokončených tréninků (nejnovější nahoře), klepnutí otevře souhrn.
 
 „Sdílet“ i „Kopírovat JSON“ posílají text `Protokol z Atlasu: <název>` a pod tím JSON v bloku ```` ```json ````. „Kopírovat text“ dá čitelnou verzi (`protocolToText()` v `src/lib/workout/protocol-text.ts`).
