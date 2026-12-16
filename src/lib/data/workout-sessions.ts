@@ -108,6 +108,50 @@ export function getSession(id: string) {
   return loadSession(id);
 }
 
+export type FinishedSession = { id: string; title: string; startedAt: string; finishedAt: string };
+
+/** Finished workouts, newest first (history list). */
+export async function getFinishedSessions(limit = 50): Promise<Result<FinishedSession[]>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("id, title, started_at, finished_at")
+    .eq("status", "done")
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  if (error) return { ok: false, error: describeSessionError(error) };
+  return {
+    ok: true,
+    value: (data ?? []).map((r) => ({
+      id: r.id,
+      title: r.title,
+      startedAt: r.started_at,
+      finishedAt: r.finished_at ?? r.started_at,
+    })),
+  };
+}
+
+/** Calendar days (Prague) between the previous finished workout and this one; null = first workout. */
+export async function getDaysSinceLast(session: WorkoutSession): Promise<Result<number | null>> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("started_at")
+    .eq("status", "done")
+    .neq("id", session.id)
+    .lt("started_at", session.startedAt)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return { ok: false, error: describeSessionError(error) };
+  if (!data) return { ok: true, value: null };
+  const day = (iso: string) =>
+    Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(iso)));
+  return { ok: true, value: Math.round((day(session.startedAt) - day(data.started_at)) / 86_400_000) };
+}
+
 export type SessionStats = { lastFinishedAt: string | null; thisMonth: number };
 
 /** Numbers for the home screen: last finished workout and workouts this month (Prague time). */

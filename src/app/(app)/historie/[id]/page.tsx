@@ -1,0 +1,196 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeft, CircleCheck } from "lucide-react";
+import { getDaysSinceLast, getSession } from "@/lib/data/workout-sessions";
+import type { Protocol } from "@/lib/schemas/protocol";
+import { buildProtocol } from "@/lib/workout/protocol";
+import {
+  SET_KIND_LABEL,
+  dateLabel,
+  daysSinceLabel,
+  fmtRest,
+  protocolToText,
+  restLabel,
+  setLabel,
+  statusLabel,
+  timeLabel,
+} from "@/lib/workout/protocol-text";
+import { cn } from "@/lib/utils";
+import { ExportPanel } from "./export-panel";
+
+export const metadata: Metadata = { title: "Souhrn tréninku" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const num = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 1 });
+
+/** Summary of a finished workout with the protocol export for the trainer. */
+export default async function WorkoutSummaryPage({ params, searchParams }: PageProps<"/historie/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  if (!UUID.test(id)) notFound();
+
+  const loaded = await getSession(id);
+  if (!loaded.ok) return <ErrorBox text={loaded.error} />;
+  const session = loaded.value;
+  if (!session || session.status !== "done") notFound();
+
+  const days = await getDaysSinceLast(session);
+  const protocol = buildProtocol(session, days.ok ? days.value : null);
+  const json = JSON.stringify(protocol, null, 2);
+  const text = protocolToText(protocol);
+
+  return (
+    <>
+      <Link
+        href="/historie"
+        className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm text-muted-foreground"
+      >
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        Historie
+      </Link>
+
+      <header className="mb-5 flex flex-col gap-0.5">
+        <span className="text-[13px] text-muted-foreground">
+          {dateLabel(protocol.started_at)}, {timeLabel(protocol.started_at)}–{timeLabel(protocol.finished_at)} ·{" "}
+          {daysSinceLabel(protocol.days_since_last)}
+        </span>
+        <h1 className="font-heading text-[28px] font-bold tracking-tight md:text-4xl">{protocol.workout_title}</h1>
+      </header>
+
+      <div className="flex flex-col gap-5">
+        {query.hotovo ? (
+          <p className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium">
+            <CircleCheck className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            Trénink uložený. Dobrá práce! Teď ho pošli trenérovi.
+          </p>
+        ) : null}
+
+        <Stats protocol={protocol} />
+        <ExportPanel json={json} text={text} title={protocol.workout_title} />
+        <Exercises protocol={protocol} />
+
+        <section className="flex flex-col gap-2 rounded-3xl bg-card p-5 text-sm">
+          <h2 className="font-heading text-lg font-bold">Check-in a poznámky</h2>
+          <p>
+            Spánek {protocol.checkin.sleep}/5 · energie {protocol.checkin.energy}/5 · svalovka{" "}
+            {protocol.checkin.soreness}/5
+          </p>
+          {protocol.checkin.pain ? <p className="text-muted-foreground">Bolí: {protocol.checkin.pain}</p> : null}
+          {protocol.checkin.note ? <p className="text-muted-foreground">{protocol.checkin.note}</p> : null}
+          {protocol.notes ? <p className="text-muted-foreground">Po tréninku: {protocol.notes}</p> : null}
+        </section>
+
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Pauza = čas od dokončení série do dokončení další. U výdrží a kardia se odečte jejich délka, u sérií na
+          opakování je v ní i provedení další série (obvykle 20–60 s).
+        </p>
+      </div>
+    </>
+  );
+}
+
+function Stats({ protocol }: { protocol: Protocol }) {
+  const strengthSets = protocol.exercises.flatMap((ex) => (ex.type === "strength" ? ex.sets : []));
+  const volume = strengthSets.reduce((sum, s) => sum + (s.reps ?? 0) * (s.weight_kg ?? 0), 0);
+  const rest = protocol.rest_summary;
+
+  const items = [
+    { label: "Čas", value: `${protocol.duration_min} min` },
+    { label: "Série", value: String(strengthSets.length) },
+    { label: "Objem", value: `${num.format(Math.round(volume))} kg` },
+    { label: "Celkové RPE", value: protocol.session_rpe !== null ? `${num.format(protocol.session_rpe)}/10` : "–" },
+    {
+      label: "Pauza mezi sériemi",
+      value: rest?.between_sets_avg_s != null ? `⌀ ${fmtRest(rest.between_sets_avg_s)}` : "–",
+    },
+    {
+      label: "Pauza mezi cviky",
+      value: rest?.between_exercises_avg_s != null ? `⌀ ${fmtRest(rest.between_exercises_avg_s)}` : "–",
+    },
+  ];
+
+  return (
+    <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
+      {items.map((item) => (
+        <div key={item.label} className="flex flex-col gap-0.5 rounded-2xl bg-card px-4 py-3">
+          <dt className="text-xs text-muted-foreground">{item.label}</dt>
+          <dd className="font-heading text-xl font-bold">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Exercises({ protocol }: { protocol: Protocol }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className="text-[13px] font-semibold text-muted-foreground">Cviky v pořadí, jak jsi je odcvičil</h2>
+      <ol className="flex flex-col gap-2">
+        {protocol.exercises.map((ex, i) => {
+          const off = ex.status === "skipped";
+          return (
+            <li key={`${i}-${ex.name}`} className={cn("flex flex-col gap-2 rounded-2xl bg-card px-4 py-3", off && "opacity-60")}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold">{ex.replaced_with ?? ex.name}</span>
+                <span className={cn("shrink-0 text-xs", ex.status === "done" ? "text-primary" : "text-muted-foreground")}>
+                  {ex.replaced_with ? `místo ${ex.name}` : statusLabel(ex)}
+                </span>
+              </div>
+
+              {ex.type === "cardio" ? (
+                ex.duration_min != null ? (
+                  <p className="text-sm">
+                    {[
+                      `${num.format(ex.duration_min)} min`,
+                      ex.distance_km != null ? `${num.format(ex.distance_km)} km` : null,
+                      ex.avg_hr != null ? `⌀ tep ${ex.avg_hr}` : null,
+                      ex.max_hr != null ? `max ${ex.max_hr}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    {ex.rest_s != null ? (
+                      <span className="block text-xs text-muted-foreground">{restLabel(ex.rest_s, undefined, true)}</span>
+                    ) : null}
+                  </p>
+                ) : null
+              ) : ex.sets.length ? (
+                <ul className="flex flex-col gap-1.5">
+                  {ex.sets.map((set, j) => {
+                    const rest = restLabel(set.rest_s, set.rest_planned_s, j === ex.sets.length - 1);
+                    return (
+                      <li key={j} className="flex flex-col text-sm">
+                        <span>
+                          <span className="text-muted-foreground">{SET_KIND_LABEL[set.kind]}:</span> {setLabel(set)}
+                          {set.planned === null ? <span className="text-muted-foreground"> · navíc</span> : null}
+                        </span>
+                        {rest ? (
+                          <span
+                            className={cn(
+                              "text-xs",
+                              j === ex.sets.length - 1 ? "text-info" : "text-muted-foreground",
+                            )}
+                          >
+                            {rest}
+                          </span>
+                        ) : null}
+                        {set.note ? <span className="text-xs text-muted-foreground">{set.note}</span> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+
+              {ex.notes ? <p className="text-xs text-muted-foreground">{ex.notes}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function ErrorBox({ text }: { text: string }) {
+  return (
+    <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">{text}</p>
+  );
+}

@@ -3,8 +3,8 @@ import { plannedSetSchema } from "./plan";
 
 /**
  * Protocol the app exports after a workout, for the AI trainer.
- * Documented in docs/schema.md. Export itself comes in a later feature;
- * the schema lives here so the trainer prompt and the app share one contract.
+ * Documented in docs/schema.md and docs/trainer/atlas-format.md.
+ * Rest fields were added later as optional keys, so older protocols still validate.
  */
 export const PROTOCOL_SCHEMA_ID = "atlas.protocol/v1";
 
@@ -20,6 +20,7 @@ export const loggedSetSchema = z
     weight_kg: z.number().min(0).max(500).nullable(),
     rpe: z.number().min(1).max(10).nullable().optional(),
     rest_s: z.number().int().min(0).max(3600).nullable().optional(),
+    rest_planned_s: z.number().int().min(0).max(900).optional(),
     note: optionalText(300),
   })
   .strict();
@@ -45,6 +46,7 @@ export const loggedCardioSchema = z
     distance_km: z.number().min(0).max(300).nullable().optional(),
     avg_hr: z.number().int().min(30).max(230).nullable().optional(),
     max_hr: z.number().int().min(30).max(230).nullable().optional(),
+    rest_s: z.number().int().min(0).max(3600).nullable().optional(),
     notes: optionalText(500),
   })
   .strict();
@@ -68,10 +70,19 @@ export const protocolSchema = z
       })
       .strict(),
     exercises: z.array(z.discriminatedUnion("type", [loggedStrengthSchema, loggedCardioSchema])),
+    rest_summary: z
+      .object({
+        between_sets_avg_s: z.number().int().min(0).nullable(),
+        between_exercises_avg_s: z.number().int().min(0).nullable(),
+        total_min: z.number().int().min(0),
+      })
+      .strict()
+      .optional(),
     session_rpe: z.number().min(1).max(10).nullable(),
     notes: optionalText(2000),
   })
   .strict();
 
 export type LoggedSet = z.infer<typeof loggedSetSchema>;
+export type LoggedExercise = z.infer<typeof loggedStrengthSchema> | z.infer<typeof loggedCardioSchema>;
 export type Protocol = z.infer<typeof protocolSchema>;

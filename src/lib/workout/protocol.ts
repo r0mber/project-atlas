@@ -1,5 +1,5 @@
 import { PROTOCOL_SCHEMA_ID, type Protocol } from "@/lib/schemas/protocol";
-import { actualRestAfter, exerciseStatus, plannedSet, setsOf } from "./logic";
+import { exerciseStatus, plannedSet, restAfter, restSummary, restTimeline, setsOf } from "./logic";
 import type { WorkoutSession } from "./types";
 
 const optional = (value: string | null | undefined) => (value ? value : undefined);
@@ -11,11 +11,12 @@ function pragueDate(iso: string) {
 
 /**
  * Builds the protocol (atlas.protocol/v1) from a finished session.
- * The export screen comes in a later feature; this keeps the data model honest.
+ * Rest times come from completion times of sets, see `restTimeline`.
  */
 export function buildProtocol(session: WorkoutSession, daysSinceLast: number | null): Protocol {
   const finishedAt = session.finishedAt ?? new Date().toISOString();
   const durationMin = Math.max(0, Math.round((Date.parse(finishedAt) - Date.parse(session.startedAt)) / 60000));
+  const rests = restTimeline(session.exercises, session.sets);
 
   return {
     schema: PROTOCOL_SCHEMA_ID,
@@ -48,6 +49,7 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
           distance_km: ex.cardio.distanceKm,
           avg_hr: ex.cardio.avgHr,
           max_hr: ex.cardio.maxHr,
+          rest_s: ex.cardio.doneAt ? (rests.get(ex.id)?.restS ?? null) : undefined,
         };
       }
       return {
@@ -60,11 +62,13 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
           duration_s: set.durationS ?? undefined,
           weight_kg: set.weightKg,
           rpe: set.rpe,
-          rest_s: actualRestAfter(session.sets, set.id),
+          rest_s: rests.get(set.id)?.restS ?? null,
+          rest_planned_s: restAfter(ex, set.plannedIndex),
           note: optional(set.note),
         })),
       };
     }),
+    rest_summary: restSummary(rests),
     session_rpe: session.sessionRpe,
     notes: optional(session.notes),
   };

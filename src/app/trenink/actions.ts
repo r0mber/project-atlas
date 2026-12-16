@@ -236,7 +236,8 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   }
 
   revalidatePath("/");
-  redirect("/?hotovo=1");
+  revalidatePath("/historie");
+  redirect(`/historie/${sessionId}?hotovo=1`);
 }
 
 /** Cancels the running workout. Logged sets stay, the workout goes back to the queue. */
