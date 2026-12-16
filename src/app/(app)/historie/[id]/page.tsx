@@ -17,6 +17,7 @@ import {
   timeLabel,
 } from "@/lib/workout/protocol-text";
 import { cn } from "@/lib/utils";
+import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
 import { DeleteWorkout } from "./delete-button";
 import { ExportPanel } from "./export-panel";
 
@@ -75,6 +76,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           <p>
             Spánek {protocol.checkin.sleep}/5 · energie {protocol.checkin.energy}/5 · svalovka{" "}
             {protocol.checkin.soreness}/5
+            {protocol.checkin.body_weight_kg !== undefined ? ` · váha ${num.format(protocol.checkin.body_weight_kg)} kg` : ""}
           </p>
           {protocol.checkin.pain ? <p className="text-muted-foreground">Bolí: {protocol.checkin.pain}</p> : null}
           {protocol.checkin.note ? <p className="text-muted-foreground">{protocol.checkin.note}</p> : null}
@@ -176,6 +178,11 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                             {rest}
                           </span>
                         ) : null}
+                        {set.issues?.length ? (
+                          <span className="text-xs text-destructive">
+                            {set.issues.map((i) => SET_ISSUE_LABEL[i]).join(", ")}
+                          </span>
+                        ) : null}
                         {set.note ? <span className="text-xs text-muted-foreground">{set.note}</span> : null}
                       </li>
                     );
@@ -183,6 +190,7 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                 </ul>
               ) : null}
 
+              {ex.pain ? <p className="text-xs text-destructive">Bolest: {ex.pain}</p> : null}
               {ex.status === "skipped" && ex.skip_note ? (
                 <p className="text-xs text-muted-foreground">{ex.skip_note}</p>
               ) : null}

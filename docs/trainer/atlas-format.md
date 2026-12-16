@@ -88,15 +88,15 @@ NovýCvik = {
   "started_at": ISO datum a čas, "finished_at": ISO datum a čas,
   "duration_min": integer,
   "days_since_last": integer | null,           // null = první trénink v appce
-  "checkin": { "sleep": 1–5, "energy": 1–5, "soreness": 1–5, "pain": string?, "note": string? },
+  "checkin": { "sleep": 1–5, "energy": 1–5, "soreness": 1–5, "pain": string?, "note": string?, "body_weight_kg": number? },
       // sleep 1 špatně…5 výborně, energy 1 bez energie…5 nabitý, soreness 1 nic…5 hodně
   "exercises": [
     { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
-      "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?,
+      "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?,
       "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
-                  "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"? } ],
+                  "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"?, "issues"? } ],
       "notes"? },
-    { "type": "cardio", "name", "exercise_id"?, "status", "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?,
+    { "type": "cardio", "name", "exercise_id"?, "status", "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?,
       "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "rest_s"?, "notes"? }
   ],
   "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
@@ -111,6 +111,9 @@ NovýCvik = {
 - Nahrazený cvik: `replaced_with` je název náhrady, `replaced_with_id` její kód z číselníku. Plán náhrady (série × opakování × kg) jsem zadal v posilovně, je v `planned` u každé série.
 - Vynechaný cvik: `skip_reason` je důvod, `skip_note` moje poznámka k němu.
 - Vynechaná série: `"skipped": true` a `skip_reason`, `reps` a `weight_kg` jsou `null`. Série v plánu byla, ale neudělal jsem ji (cvik je pak `partial`). Poznámka k ní je v `note`.
+- `issues` u série: co se v ní pokazilo, když neprošla čistě. `incomplete` nedotažené opakování, `spotted` pomohl spotter, `form` rozpadla se technika. Chybí = série prošla čistě (nebo jsem nic neoznačil).
+- `pain` u cviku: co bolelo nebo píchlo právě při tomhle cviku. `checkin.pain` je obecná bolest před tréninkem.
+- `checkin.body_weight_kg`: moje tělesná váha v den tréninku, když jsem ji zadal.
 - Důvody (`skip_reason`): `time` nestíhám, `fatigue` únava, `pain` bolest nebo zranění, `occupied` obsazeno, `equipment` chybí vybavení, `other` jiné (vysvětlení v poznámce).
 - `rest_s` u série je skutečná pauza po ní, v sekundách, až do další série celého tréninku. U poslední série cviku je to tedy pauza před dalším cvikem (přechod). U kardia `rest_s` = pauza po něm. `null` = poslední věc v tréninku.
 - Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.

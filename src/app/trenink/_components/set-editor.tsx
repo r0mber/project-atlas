@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Minus, Plus, StickyNote, Trash2 } from "lucide-react";
+import { Check, Minus, Plus, StickyNote, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { SetDraft } from "@/lib/workout/logic";
 import { fmtNum, parseNum } from "./format";
 import { LabelWithInfo, ScaleList } from "@/components/info-hint";
+import { SET_ISSUES, type SetIssue } from "@/lib/schemas/protocol";
+import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
 
 const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -43,6 +45,8 @@ export function SetEditor({
   const [rpe, setRpe] = useState<number | null>(initial.rpe);
   const [note, setNote] = useState(initial.note);
   const [showNote, setShowNote] = useState(initial.note !== "");
+  const [issues, setIssues] = useState<SetIssue[]>(initial.issues);
+  const [showIssues, setShowIssues] = useState(initial.issues.length > 0);
   const [error, setError] = useState<string | null>(null);
 
   function submit() {
@@ -61,6 +65,7 @@ export function SetEditor({
       durationS: timed ? value : null,
       rpe,
       note: note.trim(),
+      issues,
     });
   }
 
@@ -125,6 +130,58 @@ export function SetEditor({
         </div>
       </div>
 
+      {showIssues ? (
+        <div className="flex flex-col gap-2">
+          <LabelWithInfo
+            label="Problém v sérii"
+            title="Kdy označit problém?"
+            className="text-xs font-semibold text-muted-foreground"
+          >
+            <p>
+              Když série neprošla čistě. Trenér tak rozliší, jestli RPE 10 bylo poctivé maximum, nebo už to nešlo
+              technicky správně.
+            </p>
+            <ScaleList
+              rows={[
+                ["Nedotažené", "poslední opakování jsem nedokončil celé"],
+                ["Spotter", "někdo mi pomohl činku dostat nahoru"],
+                ["Technika", "opakování prošlo, ale technika se rozpadla"],
+              ]}
+            />
+          </LabelWithInfo>
+          <div className="flex flex-wrap gap-1.5">
+            {SET_ISSUES.map((issue) => {
+              const on = issues.includes(issue);
+              return (
+                <button
+                  key={issue}
+                  type="button"
+                  onClick={() => setIssues(on ? issues.filter((i) => i !== issue) : [...issues, issue])}
+                  aria-pressed={on}
+                  className={cn(
+                    "h-11 rounded-xl px-3 text-sm font-semibold transition-colors",
+                    on ? "bg-destructive/20 text-destructive ring-1 ring-destructive/60" : "bg-secondary text-muted-foreground",
+                  )}
+                >
+                  {SET_ISSUE_LABEL[issue]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-x-2">
+      {!showIssues ? (
+        <button
+          type="button"
+          onClick={() => setShowIssues(true)}
+          className="flex h-11 w-fit items-center gap-2 rounded-full pr-3 text-sm text-muted-foreground"
+        >
+          <TriangleAlert className="size-4" aria-hidden="true" />
+          Problém v sérii
+        </button>
+      ) : null}
       {showNote ? (
         <Input
           value={note}
@@ -144,6 +201,7 @@ export function SetEditor({
           Přidat poznámku
         </button>
       )}
+      </div>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

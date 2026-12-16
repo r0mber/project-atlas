@@ -11,7 +11,8 @@
     "energy": 4,
     "soreness": 2,
     "pain": "lehce levé rameno",
-    "note": "Přišel jsem z práce, trochu ve spěchu."
+    "note": "Přišel jsem z práce, trochu ve spěchu.",
+    "body_weight_kg": 82.5
   },
   "exercises": [
     {
@@ -21,9 +22,10 @@
       "status": "done",
       "sets": [
         {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 8, "weight_kg": 50, "rpe": 7.5, "rest_s": 128, "rest_planned_s": 120},
-        {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 7, "weight_kg": 50, "rpe": 9, "rest_s": 140, "rest_planned_s": 120, "note": "Poslední opakování těžké."},
+        {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 7, "weight_kg": 50, "rpe": 10, "rest_s": 140, "rest_planned_s": 120, "issues": ["incomplete"], "note": "Sedmé jsem nedotlačil úplně."},
         {"kind": "backoff", "planned": {"kind": "backoff", "reps": 12, "weight_kg": 40, "rpe": 8}, "reps": 12, "weight_kg": 40, "rpe": 8, "rest_s": 185, "rest_planned_s": 120}
       ],
+      "pain": "Lehce píchlo v levém rameni ve spodní fázi.",
       "notes": "Dřep byl obsazený, začal jsem benchem."
     },
     {

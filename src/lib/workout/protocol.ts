@@ -32,6 +32,7 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
       soreness: session.checkin.soreness,
       pain: optional(session.checkin.pain),
       note: optional(session.checkin.note),
+      body_weight_kg: session.checkin.body_weight_kg,
     },
     exercises: session.exercises.map((ex) => {
       const status = exerciseStatus(ex, session.sets);
@@ -43,6 +44,7 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
         replaced_with_id: ex.replacedWith ? ex.replacedExercise?.code : undefined,
         skip_reason: ex.skipped ? (ex.skipReason ?? undefined) : undefined,
         skip_note: ex.skipped ? optional(ex.skipNote) : undefined,
+        pain: optional(ex.pain),
         notes: optional(ex.notes),
       };
       if (ex.plan.type === "cardio") {
@@ -71,6 +73,7 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
           note: optional(set.note),
           skipped: set.skipped ? (true as const) : undefined,
           skip_reason: set.skipped ? (set.skipReason ?? undefined) : undefined,
+          issues: !set.skipped && set.issues.length ? set.issues : undefined,
         })),
       };
     }),

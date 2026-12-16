@@ -1,5 +1,5 @@
 import type { LoggedExercise, LoggedSet, Protocol } from "@/lib/schemas/protocol";
-import { SKIP_REASON_LABEL } from "./skip";
+import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "./skip";
 
 /** Readable Czech text of a protocol, for people (and for pasting anywhere). */
 
@@ -96,6 +96,7 @@ export function protocolToText(p: Protocol): string {
   let checkin = `Check-in: spánek ${c.sleep}/5, energie ${c.energy}/5, svalovka ${c.soreness}/5`;
   if (c.pain) checkin += `. Bolí: ${c.pain}`;
   if (c.note) checkin += `. ${c.note}`;
+  if (c.body_weight_kg !== undefined) checkin += `. Váha ${num.format(c.body_weight_kg)} kg`;
   lines.push(checkin, "");
 
   p.exercises.forEach((ex, i) => {
@@ -117,10 +118,12 @@ export function protocolToText(p: Protocol): string {
         else if (set.planned === null) line += " (navíc)";
         const rest = restLabel(set.rest_s, set.rest_planned_s, last);
         if (rest) line += ` · ${rest}`;
+        if (set.issues?.length) line += ` · ${set.issues.map((i) => SET_ISSUE_LABEL[i].toLowerCase()).join(", ")}`;
         if (set.note) line += ` – ${set.note}`;
         lines.push(line);
       });
     }
+    if (ex.pain) lines.push(`   Bolest: ${ex.pain}`);
     if (ex.skip_note) lines.push(`   Proč vynecháno: ${ex.skip_note}`);
     if (ex.notes) lines.push(`   Poznámka: ${ex.notes}`);
   });

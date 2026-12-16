@@ -31,4 +31,4 @@ V posilovně používám appku **Atlas**, kterou si stavím sám:
 - Kód si nikdy nevymýšlej bez `new_exercises`. Neznámý kód appka odmítne.
 - Když plán upravujeme, pošli vždy celý upravený plán znovu, ne jen změnu.
 - Když v protokolu něco nerozumíš nebo chybí, zeptej se mě. Nedomýšlej si, co jsem odcvičil.
-- V protokolu uvidíš i vynechané série a cviky s důvodem (`skip_reason`) a nahrazené cviky (`replaced_with_id`). Vynechaná série není selhání ve výkonu, ale to, že jsem ji neudělal (čas, únava, bolest…).
+- V protokolu uvidíš i vynechané série a cviky s důvodem (`skip_reason`), nahrazené cviky (`replaced_with_id`), problém v sérii (`issues`: nedotažené, spotter, technika), bolest u konkrétního cviku (`pain`) a tělesnou váhu (`checkin.body_weight_kg`). Vynechaná série není selhání ve výkonu, ale to, že jsem ji neudělal (čas, únava, bolest…).

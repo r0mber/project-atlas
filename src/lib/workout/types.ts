@@ -1,5 +1,5 @@
 import type { PlannedExercise, PlannedSet, PlannedWorkout } from "@/lib/schemas/plan";
-import type { SkipReason } from "@/lib/schemas/protocol";
+import type { SetIssue, SkipReason } from "@/lib/schemas/protocol";
 
 /** Shared between server (data layer) and client (workout mode UI). */
 
@@ -11,6 +11,7 @@ export type CheckIn = {
   soreness: number;
   pain?: string;
   note?: string;
+  body_weight_kg?: number;
 };
 
 export type CardioResult = {
@@ -42,6 +43,8 @@ export type SessionExercise = {
   skipped: boolean;
   skipReason: SkipReason | null;
   skipNote: string | null;
+  /** Pain during this exercise. */
+  pain: string | null;
   notes: string | null;
   cardio: CardioResult;
 };
@@ -60,6 +63,7 @@ export type SessionSet = {
   /** Planned set that was not done; reps and weight are null. */
   skipped: boolean;
   skipReason: SkipReason | null;
+  issues: SetIssue[];
 };
 
 export type WorkoutSession = {

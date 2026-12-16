@@ -2,7 +2,8 @@ import "server-only";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
-import { SKIP_REASONS, type SkipReason } from "@/lib/schemas/protocol";
+import { SET_ISSUES, SKIP_REASONS, type SetIssue, type SkipReason } from "@/lib/schemas/protocol";
+import { matchByName } from "@/lib/exercises/catalog";
 import type { CheckIn, ExerciseRef, SessionExercise, SessionSet, SetKind, WorkoutSession } from "@/lib/workout/types";
 
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
@@ -24,9 +25,9 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const SESSION_COLUMNS =
   "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
 const EXERCISE_COLUMNS =
-  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note";
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain";
 const SET_COLUMNS =
-  "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason";
+  "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason, issues";
 
 const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
@@ -51,19 +52,20 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
   if (exercisesRes.error) return { ok: false, error: describeSessionError(exercisesRes.error) };
   if (setsRes.error) return { ok: false, error: describeSessionError(setsRes.error) };
 
-  // Catalog exercises the workout points to.
-  const refIds = [
-    ...new Set(
-      (exercisesRes.data ?? []).flatMap((ex) => [ex.exercise_id, ex.replaced_exercise_id]).filter(Boolean) as string[],
-    ),
-  ];
-  const refs = new Map<string, ExerciseRef>();
-  if (refIds.length) {
-    const { data, error: refsError } = await supabase.from("exercises").select("id, code, name").in("id", refIds);
-    if (refsError) return { ok: false, error: describeSessionError(refsError) };
-    for (const r of data ?? []) refs.set(r.id, r);
-  }
-  const ref = (id: string | null) => (id ? (refs.get(id) ?? null) : null);
+  // Catalog exercises the workout points to. Links lost (catalog emptied, or workouts from
+  // before the catalog) are found again by name, so the protocol still carries exercise_id.
+  const { data: catalogRows, error: catalogError } = await supabase
+    .from("exercises")
+    .select("id, code, name, aliases")
+    .limit(2000);
+  if (catalogError) return { ok: false, error: describeSessionError(catalogError) };
+  const catalog = (catalogRows ?? []).map((r) => ({ ...r, aliases: (r.aliases ?? []) as string[] }));
+  const refs = new Map<string, ExerciseRef>(catalog.map((r) => [r.id, { id: r.id, code: r.code, name: r.name }]));
+  const ref = (id: string | null, name?: string | null): ExerciseRef | null => {
+    if (id && refs.has(id)) return refs.get(id)!;
+    const found = name ? matchByName(catalog, name) : undefined;
+    return found ? { id: found.id, code: found.code, name: found.name } : null;
+  };
 
   const exercises: SessionExercise[] = [];
   for (const ex of exercisesRes.data ?? []) {
@@ -79,13 +81,14 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
       sortOrder: ex.sort_order,
       plan: replacementPlan ?? original,
       original,
-      exercise: ref(ex.exercise_id),
+      exercise: ref(ex.exercise_id, ex.name),
       replacedWith: ex.replaced_with,
-      replacedExercise: ref(ex.replaced_exercise_id),
+      replacedExercise: ex.replaced_with ? ref(ex.replaced_exercise_id, ex.replaced_with) : null,
       replacement: replacementPlan,
       skipped: ex.skipped,
       skipReason: (SKIP_REASONS as readonly string[]).includes(ex.skip_reason ?? "") ? (ex.skip_reason as SkipReason) : null,
       skipNote: ex.skip_note,
+      pain: ex.pain ?? null,
       notes: ex.notes,
       cardio: {
         durationMin: num(ex.duration_min),
@@ -110,6 +113,7 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
     completedAt: s.completed_at,
     skipped: s.skipped ?? false,
     skipReason: (SKIP_REASONS as readonly string[]).includes(s.skip_reason ?? "") ? (s.skip_reason as SkipReason) : null,
+    issues: ((s.issues ?? []) as string[]).filter((i): i is SetIssue => (SET_ISSUES as readonly string[]).includes(i)),
   }));
 
   return {

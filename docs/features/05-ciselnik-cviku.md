@@ -27,3 +27,10 @@ Výchozí sada je v `src/lib/exercises/catalog.ts`; `node scripts/generate-exerc
 - Plán s neznámým `exercise_id` nejde nahrát, s `new_exercises` se nové cviky přidají.
 - V tréninku jde nahradit cvik z číselníku se zadaným plánem, vynechat cvik i sérii s důvodem; vše je v protokolu.
 - Swipe mezi cviky funguje, plán jde sbalit a progress bar ukazuje aktuální sérii.
+
+## Doplněk: zpětná vazba trenéra na protokol
+Migrace `supabase/migrations/20261219000000_set_issues_exercise_pain.sql`:
+- `session_sets.issues` (text[]: `incomplete`, `spotted`, `form`): problém v sérii, v editoru série „Problém v sérii“.
+- `session_exercises.pain`: bolest u konkrétního cviku, tlačítko „Bolest“ v tréninku.
+- Tělesná váha v check-inu (`checkin.body_weight_kg`, jsonb, bez sloupce).
+- `exercise_id` v protokolu se doplní i u cviků, které ztratily odkaz na číselník (párování podle názvu při načtení).
