@@ -132,13 +132,70 @@ export function pickNextExercise(
   return null;
 }
 
-/** Real rest after a set = time until the next set of the same exercise (null for the last one). */
-export function actualRestAfter(sets: SessionSet[], setId: string): number | null {
-  const set = sets.find((s) => s.id === setId);
-  if (!set) return null;
-  const own = setsOf(sets, set.exerciseId);
-  const next = own[own.findIndex((s) => s.id === setId) + 1];
-  if (!next) return null;
-  const diff = (Date.parse(next.completedAt) - Date.parse(set.completedAt)) / 1000;
-  return diff >= 0 ? Math.round(diff) : null;
+/** Longest gap still counted as rest; anything longer is a forgotten tap, not a pause. */
+const MAX_REST_S = 3600;
+
+export type RestInfo = {
+  /** Real pause in seconds until the next set or cardio of the workout, null for the last one. */
+  restS: number | null;
+  /** True when the next thing is another exercise (supersets of the same group count as one exercise). */
+  toOtherExercise: boolean;
+};
+
+/**
+ * Real rest after every logged set and finished cardio, keyed by set id (cardio: exercise id).
+ * Everything is put on one timeline by completion time, so the rest after the last
+ * set of an exercise is the pause before the next exercise.
+ * Rest = from finishing one thing to finishing the next, minus the next one's own
+ * length when it is known (holds like a plank, cardio). For sets on reps the time
+ * of doing the next set stays in (usually 20–60 s), the app does not know when it started.
+ */
+export function restTimeline(exercises: SessionExercise[], sets: SessionSet[]): Map<string, RestInfo> {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const events = [
+    ...sets.map((s) => ({ id: s.id, exerciseId: s.exerciseId, at: Date.parse(s.completedAt), lengthS: s.durationS ?? 0 })),
+    ...exercises
+      .filter((e) => e.plan.type === "cardio" && e.cardio.doneAt)
+      .map((e) => ({
+        id: e.id,
+        exerciseId: e.id,
+        at: Date.parse(e.cardio.doneAt!),
+        lengthS: (e.cardio.durationMin ?? 0) * 60,
+      })),
+  ].sort((a, b) => a.at - b.at);
+
+  const groupOf = (exerciseId: string) => {
+    const plan = byId.get(exerciseId)?.plan;
+    return plan?.type === "strength" && plan.group ? plan.group : null;
+  };
+
+  const result = new Map<string, RestInfo>();
+  events.forEach((event, i) => {
+    const next = events[i + 1];
+    if (!next) {
+      result.set(event.id, { restS: null, toOtherExercise: false });
+      return;
+    }
+    const gap = Math.round((next.at - event.at) / 1000 - next.lengthS);
+    const group = groupOf(event.exerciseId);
+    const sameExercise = next.exerciseId === event.exerciseId || (group !== null && group === groupOf(next.exerciseId));
+    result.set(event.id, {
+      restS: gap > MAX_REST_S ? null : Math.max(0, gap),
+      toOtherExercise: !sameExercise,
+    });
+  });
+  return result;
+}
+
+const average = (values: number[]) =>
+  values.length ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : null;
+
+/** Average rest between sets, between exercises, and the total in minutes. */
+export function restSummary(timeline: Map<string, RestInfo>) {
+  const all = [...timeline.values()].filter((r): r is RestInfo & { restS: number } => r.restS !== null);
+  return {
+    between_sets_avg_s: average(all.filter((r) => !r.toOtherExercise).map((r) => r.restS)),
+    between_exercises_avg_s: average(all.filter((r) => r.toOtherExercise).map((r) => r.restS)),
+    total_min: Math.round(all.reduce((sum, r) => sum + r.restS, 0) / 60),
+  };
 }

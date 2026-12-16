@@ -73,10 +73,12 @@ Kardio = {
       // sleep 1 špatně…5 výborně, energy 1 bez energie…5 nabitý, soreness 1 nic…5 hodně
   "exercises": [
     { "type": "strength", "name", "status": "done"|"partial"|"skipped"|"replaced", "replaced_with"?,
-      "sets": [ { "kind", "planned": Série | null, "reps", "weight_kg", "rpe"?, "rest_s"?, "note"? } ],
+      "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
+                  "rest_s"?, "rest_planned_s"?, "note"? } ],
       "notes"? },
-    { "type": "cardio", "name", "status", "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "notes"? }
+    { "type": "cardio", "name", "status", "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "rest_s"?, "notes"? }
   ],
+  "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
   "session_rpe": 1–10 | null,
   "notes": string?
 }
@@ -84,4 +86,7 @@ Kardio = {
 - `planned` je to, co bylo v plánu, `null` znamená sérii navíc, kterou jsem přidal sám.
 - Cviky jsou v pořadí, v jakém jsem je skutečně odcvičil. V posilovně občas pořadí změním, třeba když je stanoviště obsazené.
 - `status`: `done` hotovo, `partial` jen část sérií, `skipped` vynechal jsem, `replaced` nahradil jsem jiným cvikem (`replaced_with`).
-- `rest_s` u série je skutečná pauza před další sérií.
+- `rest_s` u série je skutečná pauza po ní, v sekundách, až do další série celého tréninku. U poslední série cviku je to tedy pauza před dalším cvikem (přechod). U kardia `rest_s` = pauza po něm. `null` = poslední věc v tréninku.
+- Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.
+- `rest_planned_s` je pauza, kterou určil plán (ze série, jinak z cviku, jinak 90 s), pro srovnání.
+- `rest_summary`: průměrná pauza mezi sériemi (i mezi cviky jedné supersérie), průměrná pauza mezi cviky a součet všech pauz v minutách.

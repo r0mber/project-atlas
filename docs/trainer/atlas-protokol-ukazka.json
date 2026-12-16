@@ -19,9 +19,9 @@
       "name": "Bench press",
       "status": "done",
       "sets": [
-        { "kind": "working", "planned": { "kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8 }, "reps": 8, "weight_kg": 50, "rpe": 7.5, "rest_s": 128 },
-        { "kind": "working", "planned": { "kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8 }, "reps": 7, "weight_kg": 50, "rpe": 9, "rest_s": 140, "note": "Poslední opakování těžké." },
-        { "kind": "backoff", "planned": { "kind": "backoff", "reps": 12, "weight_kg": 40, "rpe": 8 }, "reps": 12, "weight_kg": 40, "rpe": 8, "rest_s": null }
+        {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 8, "weight_kg": 50, "rpe": 7.5, "rest_s": 128, "rest_planned_s": 120},
+        {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 7, "weight_kg": 50, "rpe": 9, "rest_s": 140, "rest_planned_s": 120, "note": "Poslední opakování těžké."},
+        {"kind": "backoff", "planned": {"kind": "backoff", "reps": 12, "weight_kg": 40, "rpe": 8}, "reps": 12, "weight_kg": 40, "rpe": 8, "rest_s": 185, "rest_planned_s": 120}
       ],
       "notes": "Dřep byl obsazený, začal jsem benchem."
     },
@@ -30,10 +30,10 @@
       "name": "Dřep s velkou činkou",
       "status": "partial",
       "sets": [
-        { "kind": "warmup", "planned": { "kind": "warmup", "reps": 10, "weight_kg": 20, "rest_s": 60 }, "reps": 10, "weight_kg": 20, "rpe": null, "rest_s": 75 },
-        { "kind": "warmup", "planned": { "kind": "warmup", "reps": 5, "weight_kg": 40, "rest_s": 90 }, "reps": 5, "weight_kg": 40, "rpe": null, "rest_s": 95 },
-        { "kind": "working", "planned": { "kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 7 }, "reps": 8, "weight_kg": 60, "rpe": 7, "rest_s": 160 },
-        { "kind": "working", "planned": { "kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8 }, "reps": 8, "weight_kg": 62.5, "rpe": 8, "rest_s": null }
+        {"kind": "warmup", "planned": {"kind": "warmup", "reps": 10, "weight_kg": 20, "rest_s": 60}, "reps": 10, "weight_kg": 20, "rpe": null, "rest_s": 75, "rest_planned_s": 60},
+        {"kind": "warmup", "planned": {"kind": "warmup", "reps": 5, "weight_kg": 40, "rest_s": 90}, "reps": 5, "weight_kg": 40, "rpe": null, "rest_s": 95, "rest_planned_s": 90},
+        {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 7}, "reps": 8, "weight_kg": 60, "rpe": 7, "rest_s": 160, "rest_planned_s": 150},
+        {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8}, "reps": 8, "weight_kg": 62.5, "rpe": 8, "rest_s": 210, "rest_planned_s": 150}
       ],
       "notes": "Třetí sérii jsem nestihl."
     },
@@ -43,8 +43,8 @@
       "status": "replaced",
       "replaced_with": "Stahování kladky na hrudník",
       "sets": [
-        { "kind": "working", "planned": null, "reps": 12, "weight_kg": 45, "rpe": 8, "rest_s": 110 },
-        { "kind": "working", "planned": null, "reps": 10, "weight_kg": 45, "rpe": 8.5, "rest_s": null }
+        {"kind": "working", "planned": null, "reps": 12, "weight_kg": 45, "rpe": 8, "rest_s": 110, "rest_planned_s": 120},
+        {"kind": "working", "planned": null, "reps": 10, "weight_kg": 45, "rpe": 8.5, "rest_s": 240, "rest_planned_s": 120}
       ]
     },
     {
@@ -52,8 +52,8 @@
       "name": "Výpady s jednoručkami",
       "status": "done",
       "sets": [
-        { "kind": "working", "planned": { "kind": "working", "reps": 10, "weight_kg": 12 }, "reps": 10, "weight_kg": 12, "rpe": 7, "rest_s": 20 },
-        { "kind": "working", "planned": { "kind": "working", "reps": 10, "weight_kg": 12 }, "reps": 10, "weight_kg": 12, "rpe": 8, "rest_s": 15 }
+        {"kind": "working", "planned": {"kind": "working", "reps": 10, "weight_kg": 12}, "reps": 10, "weight_kg": 12, "rpe": 7, "rest_s": 20, "rest_planned_s": 0},
+        {"kind": "working", "planned": {"kind": "working", "reps": 10, "weight_kg": 12}, "reps": 10, "weight_kg": 12, "rpe": 8, "rest_s": 25, "rest_planned_s": 0}
       ]
     },
     {
@@ -61,8 +61,8 @@
       "name": "Plank",
       "status": "done",
       "sets": [
-        { "kind": "working", "planned": { "kind": "working", "duration_s": 45, "weight_kg": null }, "reps": null, "duration_s": 45, "weight_kg": null, "rest_s": 60 },
-        { "kind": "working", "planned": { "kind": "working", "duration_s": 45, "weight_kg": null }, "reps": null, "duration_s": 50, "weight_kg": null, "rest_s": null }
+        {"kind": "working", "planned": {"kind": "working", "duration_s": 45, "weight_kg": null}, "reps": null, "duration_s": 45, "weight_kg": null, "rest_s": 60, "rest_planned_s": 60},
+        {"kind": "working", "planned": {"kind": "working", "duration_s": 45, "weight_kg": null}, "reps": null, "duration_s": 50, "weight_kg": null, "rest_s": null, "rest_planned_s": 60}
       ]
     },
     {
@@ -73,6 +73,11 @@
       "notes": "Došel čas."
     }
   ],
+  "rest_summary": {
+    "between_sets_avg_s": 90,
+    "between_exercises_avg_s": 212,
+    "total_min": 24
+  },
   "session_rpe": 8,
   "notes": "Celkově dobré, rameno při benchi trochu cítím."
 }

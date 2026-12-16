@@ -80,7 +80,7 @@ Ukázka: [`public/samples/plan-ukazka.json`](../public/samples/plan-ukazka.json)
 
 ## Protokol `atlas.protocol/v1`
 
-Vznikne po tréninku (export přijde v samostatné funkci). Popisuje, co se skutečně odcvičilo.
+Vznikne po tréninku, export je na obrazovce Souhrn (`/historie/[id]`, viz `docs/features/03-souhrn-a-export.md`). Popisuje, co se skutečně odcvičilo.
 
 ```jsonc
 {
@@ -111,7 +111,8 @@ Vznikne po tréninku (export přijde v samostatné funkci). Popisuje, co se skut
           "reps": 8,
           "weight_kg": 52.5,
           "rpe": 8.5,
-          "rest_s": 135,                 // skutečná pauza před další sérií
+          "rest_s": 135,                 // skutečná pauza po sérii do další série celého tréninku
+          "rest_planned_s": 120,         // pauza podle plánu, pro srovnání
           "note": "…"
         }
       ],
@@ -124,10 +125,26 @@ Vznikne po tréninku (export přijde v samostatné funkci). Popisuje, co se skut
       "duration_min": 12,
       "distance_km": 5.1,
       "avg_hr": 132,
-      "max_hr": 148
+      "max_hr": 148,
+      "rest_s": 240                      // pauza po kardiu
     }
   ],
+  "rest_summary": {                      // souhrn pauz
+    "between_sets_avg_s": 118,           // průměr mezi sériemi (i v rámci supersérie)
+    "between_exercises_avg_s": 205,      // průměr mezi cviky
+    "total_min": 26                      // součet všech pauz
+  },
   "session_rpe": 7,                      // celková náročnost tréninku
   "notes": "Celkově dobré, na konci únava."
 }
 ```
+
+### Pauzy
+
+Appka ukládá čas dokončení každé série (`session_sets.completed_at`) a kardia (`session_exercises.cardio_done_at`). Všechno se seřadí na jednu časovou osu (`restTimeline()` v `src/lib/workout/logic.ts`):
+
+- `rest_s` = od dokončení série do dokončení další věci v tréninku, minus délka té další věci, pokud ji známe (výdrž `duration_s`, kardio `duration_min`). U sérií na opakování je v pauze i jejich provedení.
+- Poslední série cviku tak nese pauzu před dalším cvikem. Další věc ze stejné supersérie (`group`) se počítá jako „mezi sériemi“.
+- Mezera delší než hodina = `null` (zapomenuté potvrzení, ne pauza).
+
+`rest_planned_s`, `rest_summary` a `rest_s` u kardia jsou nepovinné klíče přidané později, starší protokoly jsou pořád platné `v1`.
