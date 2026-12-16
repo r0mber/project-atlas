@@ -27,7 +27,7 @@ Bez migrace. Protokol má nové nepovinné klíče (pořád `v1`): `rest_planned
 
 ## Později
 - Přesnější pauzy: tlačítko „Začínám sérii“ na timeru (pak by pauza neobsahovala provedení série).
-- Grafy progresu z historie.
+- Grafy progresu z historie (hotovo ve `04-progres-a-kalendar.md`).
 
 ## Hotovo když…
 - [ ] Po „Uložit trénink“ se otevře Souhrn se správnými sériemi, časy a pauzami.
