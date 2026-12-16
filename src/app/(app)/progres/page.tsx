@@ -4,7 +4,7 @@ import { ChevronRight, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getProgressSets } from "@/lib/data/progress";
 import { shortDay } from "@/lib/progress/dates";
-import { exerciseOverviews, fmtMetric, METRICS } from "@/lib/progress/stats";
+import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
 
 export const metadata: Metadata = { title: "Progres" };
 
@@ -40,9 +40,9 @@ function ExerciseList({ overviews }: { overviews: ReturnType<typeof exerciseOver
       <h2 className="text-[13px] font-semibold text-muted-foreground">Cviky ({overviews.length})</h2>
       <ul className="flex flex-col gap-2">
         {overviews.map((o) => (
-          <li key={o.name}>
+          <li key={o.key}>
             <Link
-              href={`/progres/cvik?nazev=${encodeURIComponent(o.name)}`}
+              href={progressHref(o)}
               className="flex min-h-16 items-center gap-3 rounded-2xl bg-card px-4 py-3"
             >
               <div className="flex min-w-0 flex-1 flex-col">

@@ -3,7 +3,6 @@
 import { useRef, useState, useTransition } from "react";
 import { Check, CircleDashed, Flag, GripVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { exerciseStatus, isFinished, setsOf } from "@/lib/workout/logic";
 import type { SessionExercise, SessionSet } from "@/lib/workout/types";
@@ -164,48 +163,6 @@ function swap<T>(list: T[], a: number, b: number) {
   return next;
 }
 
-/** Do another exercise instead (machine taken, pain…). */
-export function ReplaceSheet({
-  exercise,
-  onSave,
-  onClose,
-}: {
-  exercise: SessionExercise;
-  onSave: (name: string | null) => void;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(exercise.replacedWith ?? "");
-  return (
-    <Sheet title="Nahradit cvik" onClose={onClose}>
-      <p className="text-sm text-muted-foreground">
-        Místo „{exercise.plan.name}“ uděláš jiný cvik. Trenér v protokolu uvidí, co jsi dělal místo plánu.
-      </p>
-      <Input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        maxLength={120}
-        placeholder="např. Leg press"
-        className="h-12 rounded-xl"
-        autoFocus
-      />
-      <div className="flex gap-2">
-        {exercise.replacedWith ? (
-          <Button variant="secondary" className="h-12 flex-1 rounded-2xl" onClick={() => onSave(null)}>
-            Zpět na plán
-          </Button>
-        ) : null}
-        <Button
-          className="h-12 flex-1 rounded-2xl font-bold"
-          disabled={!name.trim()}
-          onClick={() => onSave(name.trim())}
-        >
-          Nahradit
-        </Button>
-      </div>
-    </Sheet>
-  );
-}
-
 /** End of workout: overall RPE and a note, or cancel the whole workout. */
 export function FinishSheet({
   sessionId,
@@ -230,6 +187,7 @@ export function FinishSheet({
 
   const [elapsed] = useState(() => (Date.now() - Date.parse(startedAt)) / 1000);
   const done = exercises.filter((ex) => exerciseStatus(ex, sets) === "done").length;
+  const doneSets = sets.filter((s) => !s.skipped).length;
   const left = exercises.filter((ex) => !isFinished(ex, sets)).length;
 
   function finish() {
@@ -252,7 +210,7 @@ export function FinishSheet({
     <Sheet title="Dokončit trénink" onClose={onClose}>
       <dl className="grid grid-cols-3 gap-2">
         <Stat label="Čas" value={fmtClock(elapsed)} />
-        <Stat label="Série" value={String(sets.length)} />
+        <Stat label="Série" value={String(doneSets)} />
         <Stat label="Cviky hotové" value={`${done}/${exercises.length}`} />
       </dl>
 

@@ -36,9 +36,13 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
     exercises: session.exercises.map((ex) => {
       const status = exerciseStatus(ex, session.sets);
       const common = {
-        name: ex.plan.name,
+        name: ex.original.name,
+        exercise_id: ex.exercise?.code,
         status,
         replaced_with: optional(ex.replacedWith),
+        replaced_with_id: ex.replacedWith ? ex.replacedExercise?.code : undefined,
+        skip_reason: ex.skipped ? (ex.skipReason ?? undefined) : undefined,
+        skip_note: ex.skipped ? optional(ex.skipNote) : undefined,
         notes: optional(ex.notes),
       };
       if (ex.plan.type === "cardio") {
@@ -62,9 +66,11 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
           duration_s: set.durationS ?? undefined,
           weight_kg: set.weightKg,
           rpe: set.rpe,
-          rest_s: rests.get(set.id)?.restS ?? null,
-          rest_planned_s: restAfter(ex, set.plannedIndex),
+          rest_s: set.skipped ? null : (rests.get(set.id)?.restS ?? null),
+          rest_planned_s: set.skipped ? undefined : restAfter(ex, set.plannedIndex),
           note: optional(set.note),
+          skipped: set.skipped ? (true as const) : undefined,
+          skip_reason: set.skipped ? (set.skipReason ?? undefined) : undefined,
         })),
       };
     }),

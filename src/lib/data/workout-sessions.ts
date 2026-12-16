@@ -1,14 +1,20 @@
 import "server-only";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { plannedWorkoutSchema } from "@/lib/schemas/plan";
-import type { CheckIn, SessionExercise, SessionSet, SetKind, WorkoutSession } from "@/lib/workout/types";
+import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
+import { SKIP_REASONS, type SkipReason } from "@/lib/schemas/protocol";
+import type { CheckIn, ExerciseRef, SessionExercise, SessionSet, SetKind, WorkoutSession } from "@/lib/workout/types";
 
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
+/** Unknown column: the catalog migration has not been run yet. */
+const MISSING_COLUMN = new Set(["42703", "PGRST204"]);
 
 export function describeSessionError(error: { code?: string; message: string }) {
   if (error.code && MISSING_TABLE.has(error.code)) {
     return "V databázi chybí tabulky pro režim tréninku. Spusť migraci podle návodu v docs/features/02-rezim-treninku.md.";
+  }
+  if (error.code && MISSING_COLUMN.has(error.code)) {
+    return "V databázi chybí číselník cviků. Spusť migraci podle návodu v docs/features/05-ciselnik-cviku.md.";
   }
   return `Chyba databáze: ${error.message}`;
 }
@@ -18,9 +24,9 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const SESSION_COLUMNS =
   "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
 const EXERCISE_COLUMNS =
-  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at";
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note";
 const SET_COLUMNS =
-  "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at";
+  "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason";
 
 const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
@@ -45,17 +51,41 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
   if (exercisesRes.error) return { ok: false, error: describeSessionError(exercisesRes.error) };
   if (setsRes.error) return { ok: false, error: describeSessionError(setsRes.error) };
 
+  // Catalog exercises the workout points to.
+  const refIds = [
+    ...new Set(
+      (exercisesRes.data ?? []).flatMap((ex) => [ex.exercise_id, ex.replaced_exercise_id]).filter(Boolean) as string[],
+    ),
+  ];
+  const refs = new Map<string, ExerciseRef>();
+  if (refIds.length) {
+    const { data, error: refsError } = await supabase.from("exercises").select("id, code, name").in("id", refIds);
+    if (refsError) return { ok: false, error: describeSessionError(refsError) };
+    for (const r of data ?? []) refs.set(r.id, r);
+  }
+  const ref = (id: string | null) => (id ? (refs.get(id) ?? null) : null);
+
   const exercises: SessionExercise[] = [];
   for (const ex of exercisesRes.data ?? []) {
-    const plan = workout.data.exercises[ex.plan_index];
-    if (!plan) continue;
+    const planned = workout.data.exercises[ex.plan_index];
+    if (!planned) continue;
+    // Show the name the workout started with (catalog name), not the trainer's spelling.
+    const original = { ...planned, name: ex.name };
+    const replacement = ex.replacement ? plannedExerciseSchema.safeParse(ex.replacement) : null;
+    const replacementPlan = replacement?.success && replacement.data.type === original.type ? replacement.data : null;
     exercises.push({
       id: ex.id,
       planIndex: ex.plan_index,
       sortOrder: ex.sort_order,
-      plan,
+      plan: replacementPlan ?? original,
+      original,
+      exercise: ref(ex.exercise_id),
       replacedWith: ex.replaced_with,
+      replacedExercise: ref(ex.replaced_exercise_id),
+      replacement: replacementPlan,
       skipped: ex.skipped,
+      skipReason: (SKIP_REASONS as readonly string[]).includes(ex.skip_reason ?? "") ? (ex.skip_reason as SkipReason) : null,
+      skipNote: ex.skip_note,
       notes: ex.notes,
       cardio: {
         durationMin: num(ex.duration_min),
@@ -78,6 +108,8 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
     rpe: num(s.rpe),
     note: s.note,
     completedAt: s.completed_at,
+    skipped: s.skipped ?? false,
+    skipReason: (SKIP_REASONS as readonly string[]).includes(s.skip_reason ?? "") ? (s.skip_reason as SkipReason) : null,
   }));
 
   return {

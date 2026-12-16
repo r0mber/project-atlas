@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpDown,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CloudOff,
@@ -24,7 +25,9 @@ import {
   prefillDraft,
   restAfter,
   setsOf,
+  doneSetsOf,
 } from "@/lib/workout/logic";
+import type { PlannedSet } from "@/lib/schemas/plan";
 import type { CardioResult, SessionExercise, SessionSet, WorkoutSession } from "@/lib/workout/types";
 import {
   deleteSet,
@@ -38,15 +41,22 @@ import { CardioForm } from "./cardio-form";
 import { fmtClock, KIND_LABEL, loggedLabel, plannedLabel } from "./format";
 import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
 import { SetEditor, type EditorValues } from "./set-editor";
-import { displayName, exerciseProgress, FinishSheet, OrderSheet, ReplaceSheet } from "./sheets";
+import { displayName, exerciseProgress, FinishSheet, OrderSheet } from "./sheets";
+import { ReplaceSheet, type Replacement } from "./replace-sheet";
+import { SkipSheet, type SkipChoice } from "./skip-sheet";
+import { useSwipe } from "./use-swipe";
+import type { CatalogExercise } from "@/lib/exercises/catalog";
+import { SKIP_REASON_LABEL } from "@/lib/workout/skip";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
-type SheetName = "order" | "replace" | "finish";
+type SheetName = "order" | "replace" | "finish" | "skip" | "skipSet";
 
 /** Local UI state that survives a reload (which exercise is open, running rest). */
 type Stored = { currentId?: string; rest?: Rest | null };
+const PLAN_OPEN_KEY = "atlas.workout.planOpen";
 
-export function WorkoutRunner({ session }: { session: WorkoutSession }) {
+export function WorkoutRunner({ session, catalog: initialCatalog }: { session: WorkoutSession; catalog: CatalogExercise[] }) {
+  const [catalog, setCatalog] = useState(initialCatalog);
   const [exercises, setExercises] = useState(session.exercises);
   const [sets, setSets] = useState(session.sets);
   const [currentId, setCurrentId] = useState(
@@ -58,9 +68,18 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [unsaved, setUnsaved] = useState<Record<string, Unsaved>>({});
   const [restored, setRestored] = useState(false);
+  // Plan of the exercise expanded or collapsed (then a progress bar shows the sets). Remembered for all workouts.
+  const [planOpen, setPlanOpen] = useState(true);
 
   const now = useNow(true);
   useWakeLock();
+
+  // Swipe left = next exercise, right = previous one (in the current order, no wrap-around).
+  const swipe = useSwipe((direction) => {
+    const index = exercises.findIndex((e) => e.id === currentId);
+    const target = exercises[index + (direction === "left" ? 1 : -1)];
+    if (target) goTo(target.id);
+  });
 
   // --- Remember open exercise and rest timer across reloads -------------------
   const storageKey = `atlas.workout.${session.id}`;
@@ -70,6 +89,7 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
       if (stored.currentId && session.exercises.some((e) => e.id === stored.currentId)) setCurrentId(stored.currentId);
       if (stored.rest && stored.rest.endsAt > Date.now()) setRest(stored.rest);
+      if (localStorage.getItem(PLAN_OPEN_KEY) === "0") setPlanOpen(false);
     } catch {
       // Ignore broken storage.
     }
@@ -119,6 +139,16 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
   const position = exercises.findIndex((e) => e.id === current.id) + 1;
 
   // --- Actions ----------------------------------------------------------------
+  function togglePlan() {
+    const next = !planOpen;
+    setPlanOpen(next);
+    try {
+      localStorage.setItem(PLAN_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Not important.
+    }
+  }
+
   function goTo(id: string) {
     setCurrentId(id);
     setEditingSetId(null);
@@ -129,7 +159,7 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
     primeAudio();
     const plannedIndex = extraSet ? null : nextIndex;
     const planned = plannedSet(current, plannedIndex);
-    const lastOwn = setsOf(sets, current.id).at(-1);
+    const lastOwn = doneSetsOf(sets, current.id).at(-1);
     const set: SessionSet = {
       id: crypto.randomUUID(),
       exerciseId: current.id,
@@ -141,6 +171,8 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
       rpe: values.rpe,
       note: values.note || null,
       completedAt: new Date().toISOString(),
+      skipped: false,
+      skipReason: null,
     };
     const nextSets = [...sets, set];
     setSets(nextSets);
@@ -202,16 +234,80 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
     if (next) goTo(next.id);
   }
 
-  function skip() {
-    const local = { skipped: true };
-    patchExercise(current, { skipped: true }, local, "skip");
+  function skip({ reason, note }: SkipChoice) {
+    setSheet(null);
+    const local = { skipped: true, skipReason: reason, skipNote: note || null };
+    patchExercise(current, { skipped: true, skipReason: reason, skipNote: note || null }, local, "skip");
     const updated = exercises.map((e) => (e.id === current.id ? { ...e, ...local } : e));
     const next = pickNextExercise(updated, sets, current.id);
     if (next) goTo(next);
   }
 
   function unskip() {
-    patchExercise(current, { skipped: false }, { skipped: false }, "skip");
+    patchExercise(
+      current,
+      { skipped: false, skipReason: null, skipNote: null },
+      { skipped: false, skipReason: null, skipNote: null },
+      "skip",
+    );
+  }
+
+  /** Skip the next planned set (or all that are left): no time, pain… */
+  function skipSets({ reason, note, allRemaining }: SkipChoice) {
+    setSheet(null);
+    if (current.plan.type !== "strength" || nextIndex === null) return;
+    const done = new Set(setsOf(sets, current.id).map((s) => s.plannedIndex));
+    const indexes = allRemaining
+      ? current.plan.sets.map((_, i) => i).filter((i) => !done.has(i))
+      : [nextIndex];
+    const created: SessionSet[] = indexes.map((i) => ({
+      id: crypto.randomUUID(),
+      exerciseId: current.id,
+      plannedIndex: i,
+      kind: current.plan.type === "strength" ? (current.plan.sets[i]?.kind ?? "working") : "working",
+      reps: null,
+      durationS: null,
+      weightKg: null,
+      rpe: null,
+      note: note || null,
+      completedAt: new Date().toISOString(),
+      skipped: true,
+      skipReason: reason,
+    }));
+    const nextSets = [...sets, ...created];
+    setSets(nextSets);
+    for (const set of created) {
+      persist(`set:${set.id}`, `vynechaná série (${displayName(current)})`, () =>
+        saveSet({ ...set, sessionId: session.id }),
+      );
+    }
+    const nextId = pickNextExercise(exercises, nextSets, current.id);
+    if (nextId && nextId !== current.id) goTo(nextId);
+  }
+
+  function replace({ exercise, plan }: Replacement) {
+    setSheet(null);
+    patchExercise(
+      current,
+      { replacement: { exerciseId: exercise.id, name: exercise.name, plan } },
+      {
+        plan,
+        replacement: plan,
+        replacedWith: exercise.name,
+        replacedExercise: { id: exercise.id, code: exercise.code, name: exercise.name },
+      },
+      "replace",
+    );
+  }
+
+  function revertReplacement() {
+    setSheet(null);
+    patchExercise(
+      current,
+      { replacement: null },
+      { plan: current.original, replacement: null, replacedWith: null, replacedExercise: null },
+      "replace",
+    );
   }
 
   function saveCardio(result: CardioResult) {
@@ -297,6 +393,8 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
         })}
       </nav>
 
+      {/* Current exercise + input: swipe left / right for the next / previous exercise */}
+      <div className="flex flex-col gap-4" {...swipe}>
       {/* Current exercise */}
       <section className="flex flex-col gap-4 rounded-[20px] border border-border bg-card p-4">
         <div className="flex flex-col gap-1">
@@ -320,12 +418,38 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
           {current.skipped ? (
             <ActionButton icon={Undo2} label="Vrátit" onClick={unskip} />
           ) : (
-            <ActionButton icon={ChevronRight} label="Vynechat" onClick={skip} />
+            <ActionButton icon={ChevronRight} label="Vynechat" onClick={() => setSheet("skip")} />
           )}
         </div>
 
         {current.plan.type === "strength" ? (
-          <SetList
+          <>
+            <button
+              type="button"
+              onClick={togglePlan}
+              aria-expanded={planOpen}
+              className="-my-1 flex min-h-11 items-center justify-between rounded-xl text-sm font-semibold text-muted-foreground"
+            >
+              Plán: {current.plan.sets.length} {current.plan.sets.length === 1 ? "série" : current.plan.sets.length < 5 ? "série" : "sérií"}
+              <ChevronDown className={cn("size-5 transition-transform", planOpen && "rotate-180")} aria-hidden="true" />
+            </button>
+            {planOpen ? (
+              <SetList
+                exercise={current}
+                sets={sets}
+                nextIndex={extraSet ? null : nextIndex}
+                editingSetId={editingSetId}
+                onEdit={(id) => setEditingSetId(editingSetId === id ? null : id)}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </section>
+
+      {/* Input area */}
+      <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
+        {!planOpen && current.plan.type === "strength" && !current.skipped ? (
+          <SetProgress
             exercise={current}
             sets={sets}
             nextIndex={extraSet ? null : nextIndex}
@@ -333,16 +457,35 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
             onEdit={(id) => setEditingSetId(editingSetId === id ? null : id)}
           />
         ) : null}
-      </section>
-
-      {/* Input area */}
-      <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
         {current.skipped ? (
           <p className="text-sm text-muted-foreground">
-            Cvik je vynechaný. Klepni na „Vrátit“, pokud ho přece jen uděláš.
+            Cvik je vynechaný
+            {current.skipReason ? ` (${SKIP_REASON_LABEL[current.skipReason].toLowerCase()})` : ""}. Klepni na
+            „Vrátit“, pokud ho přece jen uděláš.
           </p>
         ) : current.plan.type === "cardio" ? (
           <CardioForm key={current.id} plan={current.plan} result={current.cardio} onSave={saveCardio} />
+        ) : editingSet?.skipped ? (
+          <div className="flex flex-col gap-3">
+            <EditorTitle
+              title="Vynechaná série"
+              subtitle={[
+                editingSet.skipReason ? SKIP_REASON_LABEL[editingSet.skipReason] : null,
+                editingSet.note,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+            <div className="flex gap-2">
+              <Button variant="secondary" className="h-12 flex-1 rounded-2xl" onClick={() => setEditingSetId(null)}>
+                Zavřít
+              </Button>
+              <Button className="h-12 flex-1 rounded-2xl font-bold" onClick={() => removeSet(editingSet)}>
+                <Undo2 aria-hidden="true" />
+                Vrátit sérii
+              </Button>
+            </div>
+          </div>
         ) : editingSet ? (
           <>
             <EditorTitle title="Úprava série" subtitle={loggedLabel(editingSet)} />
@@ -370,6 +513,7 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
             plannedIndex={extraSet ? null : nextIndex}
             onSubmit={confirmSet}
             onCancel={extraSet ? () => setExtraSet(false) : undefined}
+            onSkip={extraSet ? undefined : () => setSheet("skipSet")}
           />
         ) : (
           <div className="flex flex-col gap-3">
@@ -399,6 +543,8 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
         ) : null}
       </section>
 
+      </div>
+
       {rest ? (
         <RestTimer
           rest={rest}
@@ -423,10 +569,32 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
       {sheet === "replace" ? (
         <ReplaceSheet
           exercise={current}
-          onSave={(name) => {
-            patchExercise(current, { replacedWith: name }, { replacedWith: name }, "replace");
-            setSheet(null);
-          }}
+          catalog={catalog}
+          hasLoggedSets={
+            current.plan.type === "cardio" ? current.cardio.doneAt !== null : setsOf(sets, current.id).length > 0
+          }
+          onSave={replace}
+          onRevert={revertReplacement}
+          onCatalogAdd={(e) => setCatalog((prev) => [...prev, e])}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === "skip" ? (
+        <SkipSheet
+          title="Vynechat cvik"
+          description={`„${displayName(current)}“ dnes neuděláš. Trenér v protokolu uvidí proč.`}
+          submitLabel="Vynechat cvik"
+          onSave={skip}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === "skipSet" && current.plan.type === "strength" && nextIndex !== null ? (
+        <SkipSheet
+          title="Vynechat sérii"
+          description={`Série ${nextIndex + 1} z ${current.plan.sets.length} (${displayName(current)}) se nezapíše, v protokolu bude jako vynechaná.`}
+          remaining={remainingPlanned(current, sets)}
+          submitLabel="Vynechat sérii"
+          onSave={skipSets}
           onClose={() => setSheet(null)}
         />
       ) : null}
@@ -444,10 +612,17 @@ export function WorkoutRunner({ session }: { session: WorkoutSession }) {
   );
 }
 
+/** Planned sets not logged or skipped yet. */
+function remainingPlanned(ex: SessionExercise, sets: SessionSet[]) {
+  if (ex.plan.type !== "strength") return 0;
+  const covered = new Set(setsOf(sets, ex.id).map((s) => s.plannedIndex));
+  return ex.plan.sets.filter((_, i) => !covered.has(i)).length;
+}
+
 function ExerciseMeta({ exercise }: { exercise: SessionExercise }) {
   const { plan } = exercise;
   const parts: string[] = [];
-  if (exercise.replacedWith) parts.push(`místo: ${plan.name}`);
+  if (exercise.replacedWith) parts.push(`místo: ${exercise.original.name}`);
   if (plan.type === "strength") {
     if (plan.equipment) parts.push(plan.equipment);
     if (plan.per_side) parts.push("na každou stranu");
@@ -493,6 +668,25 @@ function ActionButton({
   );
 }
 
+type SetRow = { key: string; planned: PlannedSet | null; logged: SessionSet | undefined; isNext: boolean };
+
+/** Planned sets (and extra sets) with what was logged or skipped. */
+function setRows(exercise: SessionExercise, sets: SessionSet[], nextIndex: number | null): SetRow[] {
+  if (exercise.plan.type !== "strength") return [];
+  const own = setsOf(sets, exercise.id);
+  return [
+    ...exercise.plan.sets.map((planned, i) => ({
+      key: `p${i}`,
+      planned,
+      logged: own.find((s) => s.plannedIndex === i),
+      isNext: i === nextIndex,
+    })),
+    ...own
+      .filter((s) => s.plannedIndex === null)
+      .map((s) => ({ key: s.id, planned: null, logged: s, isNext: false })),
+  ];
+}
+
 /** Planned sets with what was logged; tap a logged set to fix it. */
 function SetList({
   exercise,
@@ -507,42 +701,51 @@ function SetList({
   editingSetId: string | null;
   onEdit: (id: string) => void;
 }) {
-  if (exercise.plan.type !== "strength") return null;
-  const own = setsOf(sets, exercise.id);
-  const rows = [
-    ...exercise.plan.sets.map((planned, i) => ({
-      key: `p${i}`,
-      planned,
-      logged: own.find((s) => s.plannedIndex === i),
-      isNext: i === nextIndex,
-    })),
-    ...own
-      .filter((s) => s.plannedIndex === null)
-      .map((s) => ({ key: s.id, planned: null, logged: s, isNext: false })),
-  ];
+  const rows = setRows(exercise, sets, nextIndex);
+  if (!rows.length) return null;
 
   return (
     <ol className="flex flex-col gap-1.5">
       {rows.map((row, i) => {
         const kind = row.logged?.kind ?? row.planned?.kind ?? "working";
+        const skipped = row.logged?.skipped ?? false;
         const content = (
           <>
             <span
               className={cn(
                 "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                row.logged ? "bg-brand-gradient text-primary-foreground" : "bg-secondary text-muted-foreground",
+                skipped
+                  ? "border border-dashed border-muted-foreground/60 text-muted-foreground"
+                  : row.logged
+                    ? "bg-brand-gradient text-primary-foreground"
+                    : "bg-secondary text-muted-foreground",
               )}
             >
-              {row.logged ? <Check className="size-4" aria-label="hotovo" /> : i + 1}
+              {skipped ? (
+                <SkipForward className="size-3.5" aria-label="vynecháno" />
+              ) : row.logged ? (
+                <Check className="size-4" aria-label="hotovo" />
+              ) : (
+                i + 1
+              )}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={cn("text-[15px] font-medium", !row.logged && !row.isNext && "text-muted-foreground")}>
-                {row.logged ? loggedLabel(row.logged) : row.planned ? plannedLabel(row.planned) : ""}
+              <span
+                className={cn(
+                  "text-[15px] font-medium",
+                  ((!row.logged && !row.isNext) || skipped) && "text-muted-foreground",
+                  skipped && "line-through",
+                )}
+              >
+                {row.logged && !skipped ? loggedLabel(row.logged) : row.planned ? plannedLabel(row.planned) : ""}
               </span>
               <span className="text-xs text-muted-foreground">
                 {[
+                  skipped
+                    ? `vynecháno${row.logged?.skipReason ? `: ${SKIP_REASON_LABEL[row.logged.skipReason].toLowerCase()}` : ""}`
+                    : null,
                   kind !== "working" ? KIND_LABEL[kind] : null,
-                  row.logged && row.planned ? `plán ${plannedLabel(row.planned)}` : null,
+                  row.logged && !skipped && row.planned ? `plán ${plannedLabel(row.planned)}` : null,
                   row.logged && !row.planned ? "série navíc" : null,
                   row.logged?.note,
                 ]
@@ -573,6 +776,71 @@ function SetList({
   );
 }
 
+/** Compact progress of the sets when the plan is collapsed: one segment per set. */
+function SetProgress({
+  exercise,
+  sets,
+  nextIndex,
+  editingSetId,
+  onEdit,
+}: {
+  exercise: SessionExercise;
+  sets: SessionSet[];
+  nextIndex: number | null;
+  editingSetId: string | null;
+  onEdit: (id: string) => void;
+}) {
+  const rows = setRows(exercise, sets, nextIndex);
+  if (!rows.length) return null;
+  const covered = rows.filter((r) => r.logged).length;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+        <span>Série</span>
+        <span className="tabular-nums">
+          {covered} / {rows.length}
+        </span>
+      </div>
+      <ol className="flex gap-1" aria-label={`Hotovo ${covered} z ${rows.length} sérií`}>
+        {rows.map((row, i) => {
+          const skipped = row.logged?.skipped ?? false;
+          const className = cn(
+            "h-2.5 w-full rounded-full",
+            skipped
+              ? "border border-dashed border-muted-foreground/60"
+              : row.logged
+                ? "bg-brand-gradient"
+                : row.isNext
+                  ? "bg-primary/35 ring-1 ring-primary"
+                  : "bg-secondary",
+            row.logged && editingSetId === row.logged.id && "ring-2 ring-primary",
+          );
+          const label = `Série ${i + 1}${skipped ? " vynechaná" : row.logged ? " hotová" : row.isNext ? " teď" : ""}`;
+          return (
+            <li key={row.key} className="flex-1">
+              {row.logged ? (
+                // Taller invisible hit area, the bar itself stays thin.
+                <button
+                  type="button"
+                  onClick={() => onEdit(row.logged!.id)}
+                  aria-label={`${label}, upravit`}
+                  className="flex h-11 w-full items-center"
+                >
+                  <span className={className} />
+                </button>
+              ) : (
+                <span className="flex h-11 w-full items-center" aria-label={label}>
+                  <span className={className} />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function EditorTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="flex flex-col">
@@ -588,16 +856,18 @@ function NextSetEditor({
   plannedIndex,
   onSubmit,
   onCancel,
+  onSkip,
 }: {
   exercise: SessionExercise;
   sets: SessionSet[];
   plannedIndex: number | null;
   onSubmit: (values: EditorValues) => void;
   onCancel?: () => void;
+  onSkip?: () => void;
 }) {
   if (exercise.plan.type !== "strength") return null;
   const planned = plannedSet(exercise, plannedIndex);
-  const last = setsOf(sets, exercise.id).at(-1);
+  const last = doneSetsOf(sets, exercise.id).at(-1);
   const timed = planned ? planned.duration_s !== undefined : last?.durationS != null;
   const title = planned
     ? `Série ${plannedIndex! + 1} z ${exercise.plan.sets.length}${planned.kind !== "working" ? ` · ${KIND_LABEL[planned.kind]}` : ""}`
@@ -618,6 +888,12 @@ function NextSetEditor({
         onSubmit={onSubmit}
         onCancel={onCancel}
       />
+      {onSkip ? (
+        <Button variant="ghost" className="h-11 rounded-2xl text-muted-foreground" onClick={onSkip}>
+          <SkipForward aria-hidden="true" />
+          Vynechat sérii
+        </Button>
+      ) : null}
     </>
   );
 }

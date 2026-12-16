@@ -39,7 +39,8 @@ Plán **není týdenní rozvrh**, ale fronta příštích tréninků. Obvykle 1 
 | Klíč | Typ | Pozn. |
 |---|---|---|
 | `type` | `"strength"` | povinné |
-| `name` | text | povinné, česky, ať se dá v historii párovat (pořád stejný název) |
+| `exercise_id` | kód | kód cviku z číselníku (`exercises.code`). Ve schématu volitelné kvůli starým plánům, import ho vyžaduje (bez něj zkusí spárovat podle názvu) |
+| `name` | text | povinné, název z číselníku |
 | `equipment` | text | volitelné (velká činka, jednoručky, stroj…) |
 | `group` | text | volitelné, stejné písmeno = supersérie/okruh (`"A"`) |
 | `rest_s` | číslo | výchozí pauza po sérii v sekundách (0–900) |
@@ -67,12 +68,19 @@ Každá série musí mít `reps` nebo `duration_s`.
 | Klíč | Typ | Pozn. |
 |---|---|---|
 | `type` | `"cardio"` | povinné |
+| `exercise_id` | kód | jako u silového cviku |
 | `name` | text | povinné |
 | `duration_min` | číslo | povinné |
 | `distance_km` | číslo | volitelné |
 | `intensity` | text | např. „zóna 2“, „sklon 10 %“ |
 | `target_hr` | `{ "min": 120, "max": 140 }` | volitelné, tep |
 | `notes` | text | |
+
+### Číselník cviků
+
+Plán odkazuje na cviky kódem (`exercise_id`), historie a progres se párují podle něj. Kód: malá písmena bez diakritiky, číslice, pomlčky (`drep-velka-cinka`), nikdy se nemění. Cvik mimo číselník trenér pošle v `new_exercises` (pole objektů `exercise_id`, `name`, `type`, `muscle_group`, `equipment`) a import ho přidá. Neznámý kód = import odmítnut. Číselník: tabulka `exercises`, spec [05-ciselnik-cviku.md](features/05-ciselnik-cviku.md). Seznam pro trenéra: `docs/trainer/atlas-cviky.md`, hromadné doplnění od trenéra ve formátu `atlas.exercises/v1` (`src/lib/schemas/exercises.ts`).
+
+Protokol navíc (volitelné klíče): u cviku `exercise_id`, `replaced_with_id`, `skip_reason`, `skip_note`; u série `skipped: true` + `skip_reason` (vynechaná plánovaná série, `reps` a `weight_kg` jsou `null`). Důvody: `time`, `fatigue`, `pain`, `occupied`, `equipment`, `other`.
 
 Neznámé klíče appka odmítne (překlep se tak hned ukáže). Appka snese i JSON zabalený v bloku ```` ```json ````.
 

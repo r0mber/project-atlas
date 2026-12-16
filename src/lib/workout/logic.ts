@@ -4,8 +4,14 @@ import type { SessionExercise, SessionSet } from "./types";
 /** Rest after a set when neither the set nor the exercise says otherwise. */
 export const DEFAULT_REST_S = 90;
 
+/** All sets of an exercise, skipped planned sets included. */
 export function setsOf(sets: SessionSet[], exerciseId: string) {
   return sets.filter((s) => s.exerciseId === exerciseId);
+}
+
+/** Sets that were actually done (skipped planned sets left out). */
+export function doneSetsOf(sets: SessionSet[], exerciseId: string) {
+  return sets.filter((s) => s.exerciseId === exerciseId && !s.skipped);
 }
 
 /** Index of the first planned set that has not been logged yet, or null when all are done. */
@@ -30,9 +36,10 @@ export function exerciseStatus(ex: SessionExercise, sets: SessionSet[]) {
     if (ex.cardio.doneAt) return "done" as const;
     return "skipped" as const;
   }
-  const logged = setsOf(sets, ex.id).length;
+  const logged = doneSetsOf(sets, ex.id).length;
   if (logged === 0) return "skipped" as const;
-  return nextPlannedIndex(ex, sets) === null ? ("done" as const) : ("partial" as const);
+  const anySkipped = setsOf(sets, ex.id).some((s) => s.skipped);
+  return nextPlannedIndex(ex, sets) === null && !anySkipped ? ("done" as const) : ("partial" as const);
 }
 
 export function plannedSet(ex: SessionExercise, index: number | null): PlannedSet | null {
@@ -62,7 +69,7 @@ export type SetDraft = {
  */
 export function prefillDraft(ex: SessionExercise, sets: SessionSet[], plannedIndex: number | null): SetDraft {
   const plan = ex.plan as StrengthExercise;
-  const logged = setsOf(sets, ex.id);
+  const logged = doneSetsOf(sets, ex.id);
   const last = logged.at(-1);
   const target = plannedSet(ex, plannedIndex) ?? (last ? null : plan.sets.at(-1) ?? null);
 
@@ -153,7 +160,7 @@ export type RestInfo = {
 export function restTimeline(exercises: SessionExercise[], sets: SessionSet[]): Map<string, RestInfo> {
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const events = [
-    ...sets.map((s) => ({ id: s.id, exerciseId: s.exerciseId, at: Date.parse(s.completedAt), lengthS: s.durationS ?? 0 })),
+    ...sets.filter((s) => !s.skipped).map((s) => ({ id: s.id, exerciseId: s.exerciseId, at: Date.parse(s.completedAt), lengthS: s.durationS ?? 0 })),
     ...exercises
       .filter((e) => e.plan.type === "cardio" && e.cardio.doneAt)
       .map((e) => ({

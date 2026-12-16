@@ -1,4 +1,5 @@
 import type { PlannedExercise, PlannedSet, PlannedWorkout } from "@/lib/schemas/plan";
+import type { SkipReason } from "@/lib/schemas/protocol";
 
 /** Shared between server (data layer) and client (workout mode UI). */
 
@@ -20,13 +21,27 @@ export type CardioResult = {
   doneAt: string | null;
 };
 
+/** Catalog exercise an exercise of a workout points to. */
+export type ExerciseRef = { id: string; code: string; name: string };
+
 export type SessionExercise = {
   id: string;
   planIndex: number;
   sortOrder: number;
+  /** What is being done now: the replacement's plan when replaced, otherwise the original plan. */
   plan: PlannedExercise;
+  /** The exercise as the trainer planned it. */
+  original: PlannedExercise;
+  /** Catalog exercise of the original plan (null = could not be paired). */
+  exercise: ExerciseRef | null;
+  /** Name of the replacement (also for replacements typed before the catalog existed). */
   replacedWith: string | null;
+  replacedExercise: ExerciseRef | null;
+  /** Planned sets of the replacement, chosen in the gym. */
+  replacement: PlannedExercise | null;
   skipped: boolean;
+  skipReason: SkipReason | null;
+  skipNote: string | null;
   notes: string | null;
   cardio: CardioResult;
 };
@@ -42,6 +57,9 @@ export type SessionSet = {
   rpe: number | null;
   note: string | null;
   completedAt: string;
+  /** Planned set that was not done; reps and weight are null. */
+  skipped: boolean;
+  skipReason: SkipReason | null;
 };
 
 export type WorkoutSession = {
