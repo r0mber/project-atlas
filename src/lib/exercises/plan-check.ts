@@ -11,6 +11,15 @@ export type PlanCheck =
  * the returned plan has `exercise_id` filled in everywhere.
  */
 export function checkPlanAgainstCatalog(plan: Plan, catalog: CatalogExercise[]): PlanCheck {
+  if (!catalog.length && !plan.new_exercises?.length) {
+    return {
+      ok: false,
+      errors: [
+        "Číselník cviků je prázdný, takže appka nezná žádný cvik z plánu. Nejdřív ho naplň: Nastavení → Číselník cviků → Import od trenéra.",
+      ],
+    };
+  }
+
   const errors: string[] = [];
   const byCode = new Map(catalog.map((e) => [e.code, e]));
   const toAdd: NewExercise[] = [];
@@ -48,7 +57,9 @@ export function checkPlanAgainstCatalog(plan: Plan, catalog: CatalogExercise[]):
       }
       const type = types.get(code);
       if (!type) {
-        errors.push(`${where}: exercise_id „${code}“ v číselníku není. Trenér ho má přidat do new_exercises.`);
+        errors.push(
+          `${where}: kód „${code}“ v číselníku cviků není. Buď ho přidej do číselníku, nebo ať ho trenér pošle v new_exercises.`,
+        );
       } else if (type !== ex.type) {
         errors.push(`${where}: v číselníku je „${code}“ ${type === "cardio" ? "kardio" : "silový cvik"}, v plánu je jiný typ.`);
       }
