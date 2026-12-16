@@ -1,0 +1,152 @@
+import "server-only";
+import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { plannedWorkoutSchema } from "@/lib/schemas/plan";
+import type { CheckIn, SessionExercise, SessionSet, SetKind, WorkoutSession } from "@/lib/workout/types";
+
+const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
+
+export function describeSessionError(error: { code?: string; message: string }) {
+  if (error.code && MISSING_TABLE.has(error.code)) {
+    return "V databázi chybí tabulky pro režim tréninku. Spusť migraci podle návodu v docs/features/02-rezim-treninku.md.";
+  }
+  return `Chyba databáze: ${error.message}`;
+}
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const SESSION_COLUMNS =
+  "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
+const EXERCISE_COLUMNS =
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at";
+const SET_COLUMNS =
+  "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at";
+
+const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
+
+/** Loads a session with its exercises and sets. `id` null = the running one. */
+async function loadSession(id: string | null): Promise<Result<WorkoutSession | null>> {
+  await requireUser();
+  const supabase = await createClient();
+
+  let query = supabase.from("workout_sessions").select(SESSION_COLUMNS);
+  query = id ? query.eq("id", id) : query.eq("status", "in_progress");
+  const { data: row, error } = await query.maybeSingle();
+  if (error) return { ok: false, error: describeSessionError(error) };
+  if (!row) return { ok: true, value: null };
+
+  const workout = plannedWorkoutSchema.safeParse(row.workout);
+  if (!workout.success) return { ok: false, error: "Uložený trénink má neplatný formát." };
+
+  const [exercisesRes, setsRes] = await Promise.all([
+    supabase.from("session_exercises").select(EXERCISE_COLUMNS).eq("session_id", row.id).order("sort_order"),
+    supabase.from("session_sets").select(SET_COLUMNS).eq("session_id", row.id).order("completed_at"),
+  ]);
+  if (exercisesRes.error) return { ok: false, error: describeSessionError(exercisesRes.error) };
+  if (setsRes.error) return { ok: false, error: describeSessionError(setsRes.error) };
+
+  const exercises: SessionExercise[] = [];
+  for (const ex of exercisesRes.data ?? []) {
+    const plan = workout.data.exercises[ex.plan_index];
+    if (!plan) continue;
+    exercises.push({
+      id: ex.id,
+      planIndex: ex.plan_index,
+      sortOrder: ex.sort_order,
+      plan,
+      replacedWith: ex.replaced_with,
+      skipped: ex.skipped,
+      notes: ex.notes,
+      cardio: {
+        durationMin: num(ex.duration_min),
+        distanceKm: num(ex.distance_km),
+        avgHr: num(ex.avg_hr),
+        maxHr: num(ex.max_hr),
+        doneAt: ex.cardio_done_at,
+      },
+    });
+  }
+
+  const sets: SessionSet[] = (setsRes.data ?? []).map((s) => ({
+    id: s.id,
+    exerciseId: s.exercise_id,
+    plannedIndex: s.planned_index,
+    kind: s.kind as SetKind,
+    reps: num(s.reps),
+    durationS: num(s.duration_s),
+    weightKg: num(s.weight_kg),
+    rpe: num(s.rpe),
+    note: s.note,
+    completedAt: s.completed_at,
+  }));
+
+  return {
+    ok: true,
+    value: {
+      id: row.id,
+      plannedWorkoutId: row.planned_workout_id,
+      title: row.title,
+      workout: workout.data,
+      status: row.status as WorkoutSession["status"],
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+      checkin: row.checkin as CheckIn,
+      sessionRpe: num(row.session_rpe),
+      notes: row.notes,
+      exercises,
+      sets,
+    },
+  };
+}
+
+/** The workout that is running right now, if any. */
+export function getActiveSession() {
+  return loadSession(null);
+}
+
+export function getSession(id: string) {
+  return loadSession(id);
+}
+
+export type SessionStats = { lastFinishedAt: string | null; thisMonth: number };
+
+/** Numbers for the home screen: last finished workout and workouts this month (Prague time). */
+export async function getSessionStats(): Promise<Result<SessionStats>> {
+  await requireUser();
+  const supabase = await createClient();
+
+  const now = new Date();
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit" })
+    .format(now)
+    .split("-");
+  // Start of the month at midnight Prague time; the 1st is never on a DST switch, so the offset is stable that day.
+  const monthStart = new Date(`${year}-${month}-01T00:00:00${pragueOffset(new Date(`${year}-${month}-01T12:00:00Z`))}`);
+
+  const [lastRes, countRes] = await Promise.all([
+    supabase
+      .from("workout_sessions")
+      .select("finished_at")
+      .eq("status", "done")
+      .order("finished_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("workout_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "done")
+      .gte("started_at", monthStart.toISOString()),
+  ]);
+  if (lastRes.error) return { ok: false, error: describeSessionError(lastRes.error) };
+  if (countRes.error) return { ok: false, error: describeSessionError(countRes.error) };
+
+  return { ok: true, value: { lastFinishedAt: lastRes.data?.finished_at ?? null, thisMonth: countRes.count ?? 0 } };
+}
+
+/** "+01:00" / "+02:00" for Prague at the given moment. */
+function pragueOffset(date: Date) {
+  const part = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Prague", timeZoneName: "longOffset" })
+    .formatToParts(date)
+    .find((p) => p.type === "timeZoneName")?.value;
+  const match = part?.match(/GMT([+-]\d{2}:\d{2})/);
+  return match ? match[1] : "+01:00";
+}

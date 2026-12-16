@@ -1,0 +1,623 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpDown,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
+  Flag,
+  Plus,
+  Replace,
+  SkipForward,
+  Undo2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  isFinished,
+  nextPlannedIndex,
+  pickNextExercise,
+  plannedSet,
+  prefillDraft,
+  restAfter,
+  setsOf,
+} from "@/lib/workout/logic";
+import type { CardioResult, SessionExercise, SessionSet, WorkoutSession } from "@/lib/workout/types";
+import {
+  deleteSet,
+  reorderExercises,
+  saveSet,
+  updateExercise,
+  type ActionResult,
+  type ExercisePatch,
+} from "../actions";
+import { CardioForm } from "./cardio-form";
+import { fmtClock, KIND_LABEL, loggedLabel, plannedLabel } from "./format";
+import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
+import { SetEditor, type EditorValues } from "./set-editor";
+import { displayName, exerciseProgress, FinishSheet, OrderSheet, ReplaceSheet } from "./sheets";
+
+type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
+type SheetName = "order" | "replace" | "finish";
+
+/** Local UI state that survives a reload (which exercise is open, running rest). */
+type Stored = { currentId?: string; rest?: Rest | null };
+
+export function WorkoutRunner({ session }: { session: WorkoutSession }) {
+  const [exercises, setExercises] = useState(session.exercises);
+  const [sets, setSets] = useState(session.sets);
+  const [currentId, setCurrentId] = useState(
+    () => pickNextExercise(session.exercises, session.sets, "") ?? session.exercises[0]?.id ?? "",
+  );
+  const [editingSetId, setEditingSetId] = useState<string | null>(null);
+  const [extraSet, setExtraSet] = useState(false);
+  const [rest, setRest] = useState<Rest | null>(null);
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const [unsaved, setUnsaved] = useState<Record<string, Unsaved>>({});
+  const [restored, setRestored] = useState(false);
+
+  const now = useNow(true);
+  useWakeLock();
+
+  // --- Remember open exercise and rest timer across reloads -------------------
+  const storageKey = `atlas.workout.${session.id}`;
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Stored;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
+      if (stored.currentId && session.exercises.some((e) => e.id === stored.currentId)) setCurrentId(stored.currentId);
+      if (stored.rest && stored.rest.endsAt > Date.now()) setRest(stored.rest);
+    } catch {
+      // Ignore broken storage.
+    }
+    setRestored(true);
+  }, [storageKey, session.exercises]);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ currentId, rest } satisfies Stored));
+    } catch {
+      // Private mode or full storage: not important.
+    }
+  }, [storageKey, currentId, rest, restored]);
+
+  // --- Saving: optimistic, failures stay listed and can be retried -------------
+  const persist = useCallback((key: string, label: string, run: () => Promise<ActionResult>) => {
+    run()
+      .then(
+        (result) => (result.ok ? null : result.error),
+        () => "Bez připojení k internetu.",
+      )
+      .then((error) =>
+        setUnsaved((prev) => {
+          const next = { ...prev };
+          if (error) next[key] = { label, error, run };
+          else delete next[key];
+          return next;
+        }),
+      );
+  }, []);
+
+  function retryAll() {
+    Object.entries(unsaved).forEach(([key, item]) => persist(key, item.label, item.run));
+  }
+
+  // --- Derived ----------------------------------------------------------------
+  const current = exercises.find((e) => e.id === currentId) ?? exercises[0];
+  if (!current) {
+    return <p className="text-muted-foreground">Trénink nemá žádné cviky.</p>;
+  }
+  const nextIndex = nextPlannedIndex(current, sets);
+  const editingSet = editingSetId ? sets.find((s) => s.id === editingSetId) : undefined;
+  const allDone = exercises.every((e) => isFinished(e, sets));
+  const upcomingId = pickNextExercise(exercises, sets, current.id);
+  const upcoming = upcomingId && upcomingId !== current.id ? exercises.find((e) => e.id === upcomingId) : undefined;
+  const position = exercises.findIndex((e) => e.id === current.id) + 1;
+
+  // --- Actions ----------------------------------------------------------------
+  function goTo(id: string) {
+    setCurrentId(id);
+    setEditingSetId(null);
+    setExtraSet(false);
+  }
+
+  function confirmSet(values: EditorValues) {
+    primeAudio();
+    const plannedIndex = extraSet ? null : nextIndex;
+    const planned = plannedSet(current, plannedIndex);
+    const lastOwn = setsOf(sets, current.id).at(-1);
+    const set: SessionSet = {
+      id: crypto.randomUUID(),
+      exerciseId: current.id,
+      plannedIndex,
+      kind: planned?.kind ?? lastOwn?.kind ?? "working",
+      reps: values.reps,
+      durationS: values.durationS,
+      weightKg: values.weightKg,
+      rpe: values.rpe,
+      note: values.note || null,
+      completedAt: new Date().toISOString(),
+    };
+    const nextSets = [...sets, set];
+    setSets(nextSets);
+    setExtraSet(false);
+    persist(`set:${set.id}`, `série (${displayName(current)})`, () => saveSet({ ...set, sessionId: session.id }));
+
+    const nextId = pickNextExercise(exercises, nextSets, current.id);
+    const restS = restAfter(current, plannedIndex);
+    if (restS > 0 && nextId) {
+      const next = exercises.find((e) => e.id === nextId);
+      const startedAt = Date.now();
+      setRest({
+        startedAt,
+        endsAt: startedAt + restS * 1000,
+        label: next && next.id !== current.id ? `další ${displayName(next)}` : displayName(current),
+      });
+    } else {
+      setRest(null);
+    }
+    if (nextId) goTo(nextId);
+  }
+
+  function saveEditedSet(set: SessionSet, values: EditorValues) {
+    const updated: SessionSet = { ...set, ...values, note: values.note || null };
+    setSets((prev) => prev.map((s) => (s.id === set.id ? updated : s)));
+    setEditingSetId(null);
+    persist(`set:${set.id}`, `série (${displayName(current)})`, () =>
+      saveSet({ ...updated, sessionId: session.id }),
+    );
+  }
+
+  function removeSet(set: SessionSet) {
+    setSets((prev) => prev.filter((s) => s.id !== set.id));
+    setEditingSetId(null);
+    persist(`set:${set.id}`, `smazání série`, () => deleteSet(set.id));
+  }
+
+  function patchExercise(ex: SessionExercise, patch: ExercisePatch, local: Partial<SessionExercise>, field: string) {
+    setExercises((prev) => prev.map((e) => (e.id === ex.id ? { ...e, ...local } : e)));
+    persist(`ex:${ex.id}:${field}`, displayName({ ...ex, ...local }), () => updateExercise(ex.id, patch));
+  }
+
+  function reorder(next: SessionExercise[]) {
+    const ordered = next.map((e, i) => ({ ...e, sortOrder: i }));
+    setExercises(ordered);
+    persist("order", "pořadí cviků", () =>
+      reorderExercises(
+        session.id,
+        ordered.map((e) => e.id),
+      ),
+    );
+    return ordered;
+  }
+
+  /** Station is taken: move this exercise to the end and go to the next one. */
+  function postpone() {
+    const ordered = reorder([...exercises.filter((e) => e.id !== current.id), current]);
+    const next = ordered.find((e) => e.id !== current.id && !isFinished(e, sets));
+    if (next) goTo(next.id);
+  }
+
+  function skip() {
+    const local = { skipped: true };
+    patchExercise(current, { skipped: true }, local, "skip");
+    const updated = exercises.map((e) => (e.id === current.id ? { ...e, ...local } : e));
+    const next = pickNextExercise(updated, sets, current.id);
+    if (next) goTo(next);
+  }
+
+  function unskip() {
+    patchExercise(current, { skipped: false }, { skipped: false }, "skip");
+  }
+
+  function saveCardio(result: CardioResult) {
+    patchExercise(current, { cardio: result }, { cardio: result }, "cardio");
+    const updated = exercises.map((e) => (e.id === current.id ? { ...e, cardio: result } : e));
+    const next = pickNextExercise(updated, sets, current.id);
+    if (next && next !== current.id) goTo(next);
+  }
+
+  const unsavedItems = Object.values(unsaved);
+
+  return (
+    <div className={cn("flex flex-col gap-4", rest ? "pb-40" : "pb-4")}>
+      {/* Header: back home (workout keeps running), title + total time, finish */}
+      <header className="flex items-center gap-2">
+        <Link
+          href="/"
+          aria-label="Domů (trénink běží dál)"
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground"
+        >
+          <ChevronLeft className="size-6" aria-hidden="true" />
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-semibold">{session.title}</span>
+          <span className="font-heading text-xl font-bold tabular-nums" suppressHydrationWarning>
+            {fmtClock((now - Date.parse(session.startedAt)) / 1000)}
+          </span>
+        </div>
+        <Button
+          variant={allDone ? "default" : "secondary"}
+          className="h-11 rounded-full px-4 font-semibold"
+          onClick={() => setSheet("finish")}
+        >
+          <Flag aria-hidden="true" />
+          Dokončit
+        </Button>
+      </header>
+
+      {unsavedItems.length ? (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-2xl border border-destructive/40 bg-card py-2 pr-2 pl-4 text-sm"
+        >
+          <CloudOff className="size-5 shrink-0 text-destructive" aria-hidden="true" />
+          <span className="min-w-0 flex-1 text-destructive">
+            Neuloženo: {[...new Set(unsavedItems.map((u) => u.label))].join(", ")}
+          </span>
+          <Button variant="secondary" className="h-11 rounded-xl" onClick={retryAll}>
+            Zkusit znovu
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Exercise chips: jump to any exercise */}
+      <nav aria-label="Cviky" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+        <Button
+          variant="secondary"
+          className="h-11 shrink-0 rounded-full px-3.5"
+          onClick={() => setSheet("order")}
+        >
+          <ArrowUpDown aria-hidden="true" />
+          Pořadí
+        </Button>
+        {exercises.map((ex) => {
+          const finished = isFinished(ex, sets);
+          const active = ex.id === current.id;
+          return (
+            <button
+              key={ex.id}
+              type="button"
+              onClick={() => goTo(ex.id)}
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "flex h-11 max-w-48 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors",
+                active ? "bg-brand-gradient text-primary-foreground" : "bg-card text-muted-foreground",
+                finished && !active && "opacity-60",
+              )}
+            >
+              {finished ? <Check className="size-4 shrink-0" aria-label="hotovo" /> : null}
+              <span className="truncate">{displayName(ex)}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Current exercise */}
+      <section className="flex flex-col gap-4 rounded-[20px] border border-border bg-card p-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold uppercase tracking-widest text-primary">
+            Cvik {position} z {exercises.length} · {exerciseProgress(current, sets)}
+          </span>
+          <h1
+            className={cn(
+              "font-heading text-[26px] leading-tight font-bold",
+              current.plan.type === "cardio" && "text-info",
+            )}
+          >
+            {displayName(current)}
+          </h1>
+          <ExerciseMeta exercise={current} />
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <ActionButton icon={SkipForward} label="Později" onClick={postpone} disabled={exercises.length < 2} />
+          <ActionButton icon={Replace} label="Nahradit" onClick={() => setSheet("replace")} />
+          {current.skipped ? (
+            <ActionButton icon={Undo2} label="Vrátit" onClick={unskip} />
+          ) : (
+            <ActionButton icon={ChevronRight} label="Vynechat" onClick={skip} />
+          )}
+        </div>
+
+        {current.plan.type === "strength" ? (
+          <SetList
+            exercise={current}
+            sets={sets}
+            nextIndex={extraSet ? null : nextIndex}
+            editingSetId={editingSetId}
+            onEdit={(id) => setEditingSetId(editingSetId === id ? null : id)}
+          />
+        ) : null}
+      </section>
+
+      {/* Input area */}
+      <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
+        {current.skipped ? (
+          <p className="text-sm text-muted-foreground">
+            Cvik je vynechaný. Klepni na „Vrátit“, pokud ho přece jen uděláš.
+          </p>
+        ) : current.plan.type === "cardio" ? (
+          <CardioForm key={current.id} plan={current.plan} result={current.cardio} onSave={saveCardio} />
+        ) : editingSet ? (
+          <>
+            <EditorTitle title="Úprava série" subtitle={loggedLabel(editingSet)} />
+            <SetEditor
+              key={editingSet.id}
+              initial={{
+                reps: editingSet.reps,
+                durationS: editingSet.durationS,
+                weightKg: editingSet.weightKg,
+                rpe: editingSet.rpe,
+                note: editingSet.note ?? "",
+              }}
+              timed={editingSet.durationS !== null}
+              perSide={current.plan.per_side ?? false}
+              submitLabel="Uložit změnu"
+              onSubmit={(values) => saveEditedSet(editingSet, values)}
+              onDelete={() => removeSet(editingSet)}
+              onCancel={() => setEditingSetId(null)}
+            />
+          </>
+        ) : nextIndex !== null || extraSet ? (
+          <NextSetEditor
+            exercise={current}
+            sets={sets}
+            plannedIndex={extraSet ? null : nextIndex}
+            onSubmit={confirmSet}
+            onCancel={extraSet ? () => setExtraSet(false) : undefined}
+          />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="flex items-center gap-2 font-semibold">
+              <Check className="size-5 text-primary" aria-hidden="true" />
+              Všechny série hotové
+            </p>
+            <Button variant="secondary" className="h-12 rounded-2xl" onClick={() => setExtraSet(true)}>
+              <Plus aria-hidden="true" />
+              Přidat sérii navíc
+            </Button>
+          </div>
+        )}
+
+        {isFinished(current, sets) && !editingSet && !extraSet ? (
+          upcoming ? (
+            <Button className="h-14 rounded-2xl text-[17px] font-bold" onClick={() => goTo(upcoming.id)}>
+              Další: {displayName(upcoming)}
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          ) : allDone ? (
+            <Button className="h-14 rounded-2xl text-[17px] font-bold" onClick={() => setSheet("finish")}>
+              <Flag aria-hidden="true" />
+              Dokončit trénink
+            </Button>
+          ) : null
+        ) : null}
+      </section>
+
+      {rest ? (
+        <RestTimer
+          rest={rest}
+          onAdd={(s) => setRest((r) => (r ? { ...r, endsAt: Math.max(r.endsAt, Date.now()) + s * 1000 } : r))}
+          onSkip={() => setRest(null)}
+        />
+      ) : null}
+
+      {sheet === "order" ? (
+        <OrderSheet
+          exercises={exercises}
+          sets={sets}
+          currentId={current.id}
+          onSelect={(id) => {
+            goTo(id);
+            setSheet(null);
+          }}
+          onReorder={reorder}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === "replace" ? (
+        <ReplaceSheet
+          exercise={current}
+          onSave={(name) => {
+            patchExercise(current, { replacedWith: name }, { replacedWith: name }, "replace");
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === "finish" ? (
+        <FinishSheet
+          sessionId={session.id}
+          startedAt={session.startedAt}
+          exercises={exercises}
+          sets={sets}
+          unsavedCount={unsavedItems.length}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ExerciseMeta({ exercise }: { exercise: SessionExercise }) {
+  const { plan } = exercise;
+  const parts: string[] = [];
+  if (exercise.replacedWith) parts.push(`místo: ${plan.name}`);
+  if (plan.type === "strength") {
+    if (plan.equipment) parts.push(plan.equipment);
+    if (plan.per_side) parts.push("na každou stranu");
+    if (plan.group) parts.push(`supersérie ${plan.group}`);
+  } else {
+    if (plan.intensity) parts.push(plan.intensity);
+    if (plan.target_hr) parts.push(`tep ${plan.target_hr.min}–${plan.target_hr.max}`);
+    parts.push(`plán ${plan.duration_min} min${plan.distance_km !== undefined ? ` · ${plan.distance_km} km` : ""}`);
+  }
+  return (
+    <>
+      {parts.length ? <span className="text-sm text-muted-foreground">{parts.join(" · ")}</span> : null}
+      {plan.notes ? (
+        <p className="mt-1.5 rounded-xl bg-background px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
+          {plan.notes}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function ActionButton({
+  icon: Icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: typeof Check;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      className="h-11 rounded-xl px-2 text-[13px] text-muted-foreground"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <Icon aria-hidden="true" />
+      {label}
+    </Button>
+  );
+}
+
+/** Planned sets with what was logged; tap a logged set to fix it. */
+function SetList({
+  exercise,
+  sets,
+  nextIndex,
+  editingSetId,
+  onEdit,
+}: {
+  exercise: SessionExercise;
+  sets: SessionSet[];
+  nextIndex: number | null;
+  editingSetId: string | null;
+  onEdit: (id: string) => void;
+}) {
+  if (exercise.plan.type !== "strength") return null;
+  const own = setsOf(sets, exercise.id);
+  const rows = [
+    ...exercise.plan.sets.map((planned, i) => ({
+      key: `p${i}`,
+      planned,
+      logged: own.find((s) => s.plannedIndex === i),
+      isNext: i === nextIndex,
+    })),
+    ...own
+      .filter((s) => s.plannedIndex === null)
+      .map((s) => ({ key: s.id, planned: null, logged: s, isNext: false })),
+  ];
+
+  return (
+    <ol className="flex flex-col gap-1.5">
+      {rows.map((row, i) => {
+        const kind = row.logged?.kind ?? row.planned?.kind ?? "working";
+        const content = (
+          <>
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                row.logged ? "bg-brand-gradient text-primary-foreground" : "bg-secondary text-muted-foreground",
+              )}
+            >
+              {row.logged ? <Check className="size-4" aria-label="hotovo" /> : i + 1}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className={cn("text-[15px] font-medium", !row.logged && !row.isNext && "text-muted-foreground")}>
+                {row.logged ? loggedLabel(row.logged) : row.planned ? plannedLabel(row.planned) : ""}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {[
+                  kind !== "working" ? KIND_LABEL[kind] : null,
+                  row.logged && row.planned ? `plán ${plannedLabel(row.planned)}` : null,
+                  row.logged && !row.planned ? "série navíc" : null,
+                  row.logged?.note,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+          </>
+        );
+        const className = cn(
+          "flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left",
+          row.isNext && "bg-secondary ring-1 ring-primary/60",
+          row.logged && editingSetId === row.logged.id && "bg-secondary ring-1 ring-primary",
+        );
+        return (
+          <li key={row.key}>
+            {row.logged ? (
+              <button type="button" className={className} onClick={() => onEdit(row.logged!.id)}>
+                {content}
+              </button>
+            ) : (
+              <div className={className}>{content}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function EditorTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div className="flex flex-col">
+      <h2 className="font-heading text-lg font-bold">{title}</h2>
+      {subtitle ? <span className="text-sm text-muted-foreground">{subtitle}</span> : null}
+    </div>
+  );
+}
+
+function NextSetEditor({
+  exercise,
+  sets,
+  plannedIndex,
+  onSubmit,
+  onCancel,
+}: {
+  exercise: SessionExercise;
+  sets: SessionSet[];
+  plannedIndex: number | null;
+  onSubmit: (values: EditorValues) => void;
+  onCancel?: () => void;
+}) {
+  if (exercise.plan.type !== "strength") return null;
+  const planned = plannedSet(exercise, plannedIndex);
+  const last = setsOf(sets, exercise.id).at(-1);
+  const timed = planned ? planned.duration_s !== undefined : last?.durationS != null;
+  const title = planned
+    ? `Série ${plannedIndex! + 1} z ${exercise.plan.sets.length}${planned.kind !== "working" ? ` · ${KIND_LABEL[planned.kind]}` : ""}`
+    : "Série navíc";
+  const subtitle = planned
+    ? [`plán ${plannedLabel(planned)}`, planned.note].filter(Boolean).join(" · ")
+    : undefined;
+
+  return (
+    <>
+      <EditorTitle title={title} subtitle={subtitle} />
+      <SetEditor
+        key={`${exercise.id}:${plannedIndex ?? "extra"}:${sets.length}`}
+        initial={prefillDraft(exercise, sets, plannedIndex)}
+        timed={timed}
+        perSide={exercise.plan.per_side ?? false}
+        submitLabel="Potvrdit sérii"
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+      />
+    </>
+  );
+}

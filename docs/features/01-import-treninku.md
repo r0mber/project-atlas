@@ -6,7 +6,7 @@ Nahraje plán od AI trenéra (JSON `atlas.plan/v1`, viz `docs/schema.md`) do **f
 ## Obrazovky
 - **Domů:** karta „Další trénink“ (název, zaměření, počet cviků, odhad délky, poznámky trenéra, seznam cviků se sériemi). Pod ní „Ve frontě“. Křížek vyřadí trénink z fronty. Tlačítko Import vpravo nahoře.
 - **Import (`/import`):** pole na vložení JSON, „Vybrat soubor“ (.json/.txt), „Vložit ukázku“. Plán se kontroluje už při psaní: buď náhled tréninků, nebo česky srozumitelné chyby („trénink 1 › cvik 2 › série 3: …“). Když fronta není prázdná, volba „Přidat na konec“ / „Nahradit frontu“.
-- „Začít trénink“ je zatím vypnuté (další funkce).
+- „Začít trénink“ otevře režim tréninku, viz `02-rezim-treninku.md`.
 
 ## Data
 Tabulka `planned_workouts` (migrace `supabase/migrations/20261216000000_planned_workouts.sql`):
