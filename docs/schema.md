@@ -98,7 +98,7 @@ Vznikne po tréninku (export přijde v samostatné funkci). Popisuje, co se skut
     "pain": "trochu levé rameno",        // volitelné
     "note": "…"                          // volitelné
   },
-  "exercises": [
+  "exercises": [                         // v pořadí, v jakém byly skutečně odcvičeny
     {
       "type": "strength",
       "name": "Bench press",
