@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Check, CircleDashed, Flag, Trash2 } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { Check, CircleDashed, Flag, GripVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export function displayName(ex: SessionExercise) {
   return ex.replacedWith || ex.plan.name;
 }
 
-/** Order of exercises: tap to jump to an exercise, arrows to move it. */
+/** Order of exercises: tap to jump to an exercise, drag the handle to move it. */
 export function OrderSheet({
   exercises,
   sets,
@@ -39,29 +39,78 @@ export function OrderSheet({
   onReorder: (next: SessionExercise[]) => void;
   onClose: () => void;
 }) {
-  function move(index: number, by: -1 | 1) {
+  // Local copy while dragging; saved once on drop.
+  const [items, setItems] = useState(exercises);
+  const [drag, setDrag] = useState<{ id: string; startY: number; offset: number } | null>(null);
+  const rows = useRef(new Map<string, HTMLLIElement>());
+
+  function onPointerDown(e: React.PointerEvent, id: string) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    navigator.vibrate?.(15);
+    setDrag({ id, startY: e.clientY, offset: 0 });
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    if (!drag) return;
+    const index = items.findIndex((x) => x.id === drag.id);
+    let startY = drag.startY;
+    let next = items;
+    const neighbour = (i: number) => rows.current.get(items[i]?.id ?? "")?.getBoundingClientRect();
+
+    // Crossing the middle of a neighbour swaps with it; startY moves by that row so the item stays under the finger.
+    const below = neighbour(index + 1);
+    const above = neighbour(index - 1);
+    if (below && e.clientY > below.top + below.height / 2) {
+      next = swap(items, index, index + 1);
+      startY += below.height + ROW_GAP;
+    } else if (above && e.clientY < above.top + above.height / 2) {
+      next = swap(items, index, index - 1);
+      startY -= above.height + ROW_GAP;
+    }
+    if (next !== items) setItems(next);
+    setDrag({ id: drag.id, startY, offset: e.clientY - startY });
+  }
+
+  function onPointerUp() {
+    if (!drag) return;
+    setDrag(null);
+    if (items.some((x, i) => x.id !== exercises[i]?.id)) onReorder(items);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent, index: number) {
+    const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
     const target = index + by;
-    if (target < 0 || target >= exercises.length) return;
-    const next = [...exercises];
-    [next[index], next[target]] = [next[target], next[index]];
+    if (!by || target < 0 || target >= items.length) return;
+    e.preventDefault();
+    const next = swap(items, index, target);
+    setItems(next);
     onReorder(next);
   }
 
   return (
     <Sheet title="Pořadí cviků" onClose={onClose}>
       <p className="text-sm text-muted-foreground">
-        Stanoviště obsazené? Klepni na cvik, na který jdeš teď, nebo šipkami změň pořadí.
+        Stanoviště obsazené? Klepni na cvik, na který jdeš teď, nebo ho přetáhni za úchyt vpravo.
       </p>
-      <ol className="flex flex-col gap-2">
-        {exercises.map((ex, i) => {
+      <ol className="flex flex-col" style={{ gap: ROW_GAP }}>
+        {items.map((ex, i) => {
           const finished = isFinished(ex, sets);
           const current = ex.id === currentId;
+          const dragging = drag?.id === ex.id;
           return (
             <li
               key={ex.id}
+              ref={(el) => {
+                if (el) rows.current.set(ex.id, el);
+                else rows.current.delete(ex.id);
+              }}
+              style={dragging ? { transform: `translateY(${drag.offset}px)` } : undefined}
               className={cn(
-                "flex items-center gap-1 rounded-2xl bg-secondary py-1 pr-1 pl-1",
+                "relative flex items-center gap-1 rounded-2xl bg-secondary py-1 pr-1 pl-1",
                 current && "ring-2 ring-primary",
+                dragging && "z-10 scale-[1.02] shadow-2xl shadow-black/60",
               )}
             >
               <button
@@ -84,32 +133,35 @@ export function OrderSheet({
                   </span>
                 </span>
               </button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11 rounded-xl"
-                disabled={i === 0}
-                onClick={() => move(i, -1)}
-                aria-label={`Posunout výš: ${displayName(ex)}`}
+              <button
+                type="button"
+                onPointerDown={(e) => onPointerDown(e, ex.id)}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                aria-label={`Přesunout: ${displayName(ex)} (šipky nahoru a dolů)`}
+                className={cn(
+                  "flex size-12 shrink-0 touch-none items-center justify-center rounded-xl text-muted-foreground select-none",
+                  dragging ? "cursor-grabbing text-primary" : "cursor-grab",
+                )}
               >
-                <ArrowUp aria-hidden="true" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11 rounded-xl"
-                disabled={i === exercises.length - 1}
-                onClick={() => move(i, 1)}
-                aria-label={`Posunout níž: ${displayName(ex)}`}
-              >
-                <ArrowDown aria-hidden="true" />
-              </Button>
+                <GripVertical aria-hidden="true" className="size-5" />
+              </button>
             </li>
           );
         })}
       </ol>
     </Sheet>
   );
+}
+
+const ROW_GAP = 8;
+
+function swap<T>(list: T[], a: number, b: number) {
+  const next = [...list];
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
 }
 
 /** Do another exercise instead (machine taken, pain…). */

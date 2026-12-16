@@ -8,7 +8,7 @@ Provede tréninkem z fronty: krátký check-in, pak cvik po cviku se sériemi p�
 - **Check-in (`/trenink/zacit/[id]`):** rozcvičení z plánu, spánek / energie / svalovka 1–5 (výchozí 3), co bolí, poznámka. „Začít trénink“ vytvoří záznam a otevře režim tréninku.
 - **Režim tréninku (`/trenink`)**, celá obrazovka bez spodní lišty:
   - nahoře název, celkový čas tréninku, „Dokončit“; šipka zpět vede na Domů a trénink běží dál,
-  - řada cviků (čipy): klepnutím přejdu na libovolný cvik, „Pořadí“ otevře seznam se šipkami nahoru/dolů,
+  - řada cviků (čipy): klepnutím přejdu na libovolný cvik, „Pořadí“ otevře seznam, kde cvik přetáhnu prstem za úchyt (na klávesnici šipkami),
   - karta cviku: poznámky trenéra, tlačítka **Později** (přesune cvik na konec a jde na další), **Nahradit** (jiný cvik místo plánovaného), **Vynechat** / **Vrátit**,
   - seznam sérií: hotové s tím, co jsem udělal, a plánem pod tím; klepnutím na hotovou sérii ji opravím nebo smažu,
   - zadání série: kg a opakování (u výdrží sekundy) s tlačítky −/+ (2,5 kg, 1 opak., 5 s), RPE 6–10 po půlkách, poznámka, „Potvrdit sérii“. Když u první série změním váhu, další série stejné váhy začínají na ní,
@@ -74,7 +74,7 @@ Převod do protokolu: `buildProtocol()` v `src/lib/workout/protocol.ts` (stav cv
 ## Hotovo když…
 - [ ] Z Domů jde přes check-in spustit trénink, Domů pak ukazuje „Trénink běží“.
 - [ ] Série jsou předvyplněné z plánu, potvrzení spustí pauzu, „+30 s“ a „Přeskočit“ fungují, na konci vibrace.
-- [ ] Jde přeskočit na libovolný cvik, přesunout ho „Později“ nebo změnit pořadí šipkami; pořadí zůstane i po obnovení stránky.
+- [ ] Jde přeskočit na libovolný cvik, přesunout ho „Později“ nebo přetáhnout v „Pořadí“ prstem; pořadí zůstane i po obnovení stránky.
 - [ ] Hotovou sérii jde opravit i smazat; po obnovení stránky je všechno na místě.
 - [ ] „Dokončit“ uloží trénink, zmizí z fronty a statistiky na Domů se změní. „Zrušit“ ho vrátí do fronty.
 - [ ] Na telefonu (390 px) jde všechno ovládat palcem.
