@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
@@ -80,6 +80,17 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
     const target = exercises[index + (direction === "left" ? 1 : -1)];
     if (target) goTo(target.id);
   });
+
+  // Keep the active exercise chip in view (after a swipe, "Další", or jumping from the order sheet).
+  const chipsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = chipsRef.current;
+    const chip = nav?.querySelector<HTMLElement>(`[data-exercise-id="${currentId}"]`);
+    if (!nav || !chip) return;
+    const left = chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    nav.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+  }, [currentId]);
 
   // --- Remember open exercise and rest timer across reloads -------------------
   const storageKey = `atlas.workout.${session.id}`;
@@ -362,7 +373,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
       ) : null}
 
       {/* Exercise chips: jump to any exercise */}
-      <nav aria-label="Cviky" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+      <nav ref={chipsRef} aria-label="Cviky" className="relative -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         <Button
           variant="secondary"
           className="h-11 shrink-0 rounded-full px-3.5"
@@ -377,6 +388,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
           return (
             <button
               key={ex.id}
+              data-exercise-id={ex.id}
               type="button"
               onClick={() => goTo(ex.id)}
               aria-current={active ? "step" : undefined}
