@@ -32,6 +32,7 @@ Plán se validuje dvakrát: v prohlížeči (náhled) a znovu v serverové akci 
 2. V levém menu **SQL Editor** → **New query**.
 3. Na GitHubu otevři soubor `supabase/migrations/20261216000000_planned_workouts.sql`, zkopíruj celý obsah a vlož ho do editoru.
 4. Klikni **Run** (vpravo dole). Má se ukázat „Success. No rows returned“.
+4b. Totéž zopakuj se souborem `20261216000001_planned_workouts_grants.sql` (práva pro přihlášeného uživatele, bez něj appka hlásí „permission denied“).
 5. Kontrola: **Table Editor** → v seznamu je `planned_workouts` a u ní štítek, že RLS je zapnuté (ne „RLS disabled“).
 
 ## Hotovo když…
