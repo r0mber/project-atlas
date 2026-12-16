@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { SetDraft } from "@/lib/workout/logic";
 import { fmtNum, parseNum } from "./format";
+import { LabelWithInfo, ScaleList } from "@/components/info-hint";
 
 const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -83,7 +84,29 @@ export function SetEditor({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">RPE (nepovinné)</span>
+        <LabelWithInfo
+          label="RPE (nepovinné)"
+          title="Co je RPE?"
+          className="text-xs font-semibold text-muted-foreground"
+        >
+          <p>
+            RPE říká, jak těžká byla série. Po sérii si řekni: kolik opakování bych ještě zvládl se správnou
+            technikou?
+          </p>
+          <ScaleList
+            rows={[
+              ["10", "už ani jedno, maximum"],
+              ["9,5", "možná ještě jedno, spíš ne"],
+              ["9", "ještě 1 opakování v zásobě"],
+              ["8,5", "1 až 2 v zásobě"],
+              ["8", "ještě 2 v zásobě"],
+              ["7,5", "2 až 3 v zásobě"],
+              ["7", "ještě 3 v zásobě"],
+              ["6", "4 a víc, lehké"],
+            ]}
+          />
+          <p className="mt-2">Nevíš? Nech prázdné. Trenér podle RPE ladí váhy na příště.</p>
+        </LabelWithInfo>
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {RPE_VALUES.map((value) => (
             <button

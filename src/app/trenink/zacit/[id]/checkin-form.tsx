@@ -6,11 +6,51 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { startWorkout, type StartState } from "../../actions";
+import { LabelWithInfo, ScaleList } from "@/components/info-hint";
 
 const SCALES = [
-  { name: "sleep", label: "Spánek", low: "špatně", high: "výborně" },
-  { name: "energy", label: "Energie", low: "bez energie", high: "nabitý" },
-  { name: "soreness", label: "Svalovka", low: "nic", high: "hodně" },
+  {
+    name: "sleep",
+    label: "Spánek",
+    low: "špatně",
+    high: "výborně",
+    info: "Jak ses vyspal minulou noc.",
+    rows: [
+      ["1", "skoro jsem nespal, hrozná noc"],
+      ["2", "málo nebo hodně přerušovaně"],
+      ["3", "normálně, nic zvláštního"],
+      ["4", "dobře"],
+      ["5", "výborně, odpočatý do růžova"],
+    ],
+  },
+  {
+    name: "energy",
+    label: "Energie",
+    low: "bez energie",
+    high: "nabitý",
+    info: "Jak se teď cítíš, než začneš.",
+    rows: [
+      ["1", "vyčerpaný, vůbec se mi nechce"],
+      ["2", "unavený"],
+      ["3", "běžně"],
+      ["4", "svěží"],
+      ["5", "nabitý, chci makat"],
+    ],
+  },
+  {
+    name: "soreness",
+    label: "Svalovka",
+    low: "nic",
+    high: "hodně",
+    info: "Bolest svalů po minulých trénincích. Tady 1 je nejlepší. Ostrou bolest (kloub, zranění) napiš níž do „Něco bolí?“.",
+    rows: [
+      ["1", "žádná"],
+      ["2", "lehce cítím"],
+      ["3", "cítím, ale nevadí"],
+      ["4", "výrazná, některé pohyby nepříjemné"],
+      ["5", "hodně bolí, omezuje pohyb"],
+    ],
+  },
 ] as const;
 
 /** "How do I feel" before the workout. Goes into the protocol for the trainer. */
@@ -25,7 +65,12 @@ export function CheckInForm({ plannedId }: { plannedId: string }) {
 
       {SCALES.map((scale) => (
         <fieldset key={scale.name} className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">{scale.label}</legend>
+          <legend className="mb-2 w-full">
+            <LabelWithInfo label={scale.label} title={`Co znamená ${scale.label.toLowerCase()} 1–5?`} className="text-sm font-semibold">
+              <p>{scale.info}</p>
+              <ScaleList rows={scale.rows.map(([v, m]) => [v, m] as [string, string])} />
+            </LabelWithInfo>
+          </legend>
           <div className="grid grid-cols-5 gap-2">
             {[1, 2, 3, 4, 5].map((n) => (
               <label key={n} className="relative">

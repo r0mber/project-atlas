@@ -9,6 +9,7 @@ import type { SessionExercise, SessionSet } from "@/lib/workout/types";
 import { abandonWorkout, finishWorkout } from "../actions";
 import { fmtClock, fmtNum } from "./format";
 import { Sheet } from "./sheet";
+import { LabelWithInfo, ScaleList } from "@/components/info-hint";
 
 export function exerciseProgress(ex: SessionExercise, sets: SessionSet[]) {
   if (ex.skipped) return "vynecháno";
@@ -237,7 +238,23 @@ export function FinishSheet({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold">Jak těžké to celé bylo? (RPE 1–10)</span>
+        <LabelWithInfo
+          label="Jak těžké to celé bylo? (RPE 1–10)"
+          title="Co znamená RPE celého tréninku?"
+          className="text-sm font-semibold"
+        >
+          <p>Jedno číslo za celý trénink: jak moc tě to dnes celkově dalo.</p>
+          <ScaleList
+            rows={[
+              ["1–2", "velmi lehké, skoro rozcvička"],
+              ["3–4", "lehké, šlo to samo"],
+              ["5–6", "střední, poctivá práce"],
+              ["7–8", "těžké, musel jsem se snažit"],
+              ["9", "velmi těžké, skoro na doraz"],
+              ["10", "maximum, víc by nešlo"],
+            ]}
+          />
+        </LabelWithInfo>
         <div className="grid grid-cols-5 gap-1.5">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
             <button
