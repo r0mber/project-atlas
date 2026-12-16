@@ -7,7 +7,7 @@ Atlas a AI trenér (samostatný Claude projekt) si předávají data ve dvou pev
 | trenér → appka | **plán** `atlas.plan/v1` | `src/lib/schemas/plan.ts` |
 | appka → trenér | **protokol** `atlas.protocol/v1` | `src/lib/schemas/protocol.ts` |
 
-Zod schémata v kódu jsou zdroj pravdy. Při změně uprav i tenhle dokument a `docs/trainer-prompt.md`. Změna, která rozbije starší JSON, = nová verze (`/v2`).
+Zod schémata v kódu jsou zdroj pravdy. Při změně uprav i tenhle dokument a soubory trenéra v `docs/trainer/`. Změna, která rozbije starší JSON, = nová verze (`/v2`).
 
 Konvence: názvy klíčů anglicky (snake_case), texty česky. Váha vždy v kg, pauzy v sekundách (`_s`), délka kardia v minutách (`_min`).
 
