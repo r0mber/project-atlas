@@ -1,0 +1,78 @@
+{
+  "schema": "atlas.protocol/v1",
+  "workout_title": "Trénink A",
+  "date": "2026-12-18",
+  "started_at": "2026-12-18T17:05:00+01:00",
+  "finished_at": "2026-12-18T18:09:00+01:00",
+  "duration_min": 64,
+  "days_since_last": 3,
+  "checkin": {
+    "sleep": 3,
+    "energy": 4,
+    "soreness": 2,
+    "pain": "lehce levé rameno",
+    "note": "Přišel jsem z práce, trochu ve spěchu."
+  },
+  "exercises": [
+    {
+      "type": "strength",
+      "name": "Bench press",
+      "status": "done",
+      "sets": [
+        { "kind": "working", "planned": { "kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8 }, "reps": 8, "weight_kg": 50, "rpe": 7.5, "rest_s": 128 },
+        { "kind": "working", "planned": { "kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8 }, "reps": 7, "weight_kg": 50, "rpe": 9, "rest_s": 140, "note": "Poslední opakování těžké." },
+        { "kind": "backoff", "planned": { "kind": "backoff", "reps": 12, "weight_kg": 40, "rpe": 8 }, "reps": 12, "weight_kg": 40, "rpe": 8, "rest_s": null }
+      ],
+      "notes": "Dřep byl obsazený, začal jsem benchem."
+    },
+    {
+      "type": "strength",
+      "name": "Dřep s velkou činkou",
+      "status": "partial",
+      "sets": [
+        { "kind": "warmup", "planned": { "kind": "warmup", "reps": 10, "weight_kg": 20, "rest_s": 60 }, "reps": 10, "weight_kg": 20, "rpe": null, "rest_s": 75 },
+        { "kind": "warmup", "planned": { "kind": "warmup", "reps": 5, "weight_kg": 40, "rest_s": 90 }, "reps": 5, "weight_kg": 40, "rpe": null, "rest_s": 95 },
+        { "kind": "working", "planned": { "kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 7 }, "reps": 8, "weight_kg": 60, "rpe": 7, "rest_s": 160 },
+        { "kind": "working", "planned": { "kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8 }, "reps": 8, "weight_kg": 62.5, "rpe": 8, "rest_s": null }
+      ],
+      "notes": "Třetí sérii jsem nestihl."
+    },
+    {
+      "type": "strength",
+      "name": "Shyby s gumou",
+      "status": "replaced",
+      "replaced_with": "Stahování kladky na hrudník",
+      "sets": [
+        { "kind": "working", "planned": null, "reps": 12, "weight_kg": 45, "rpe": 8, "rest_s": 110 },
+        { "kind": "working", "planned": null, "reps": 10, "weight_kg": 45, "rpe": 8.5, "rest_s": null }
+      ]
+    },
+    {
+      "type": "strength",
+      "name": "Výpady s jednoručkami",
+      "status": "done",
+      "sets": [
+        { "kind": "working", "planned": { "kind": "working", "reps": 10, "weight_kg": 12 }, "reps": 10, "weight_kg": 12, "rpe": 7, "rest_s": 20 },
+        { "kind": "working", "planned": { "kind": "working", "reps": 10, "weight_kg": 12 }, "reps": 10, "weight_kg": 12, "rpe": 8, "rest_s": 15 }
+      ]
+    },
+    {
+      "type": "strength",
+      "name": "Plank",
+      "status": "done",
+      "sets": [
+        { "kind": "working", "planned": { "kind": "working", "duration_s": 45, "weight_kg": null }, "reps": null, "duration_s": 45, "weight_kg": null, "rest_s": 60 },
+        { "kind": "working", "planned": { "kind": "working", "duration_s": 45, "weight_kg": null }, "reps": null, "duration_s": 50, "weight_kg": null, "rest_s": null }
+      ]
+    },
+    {
+      "type": "cardio",
+      "name": "Rotoped",
+      "status": "skipped",
+      "duration_min": null,
+      "notes": "Došel čas."
+    }
+  ],
+  "session_rpe": 8,
+  "notes": "Celkově dobré, rameno při benchi trochu cítím."
+}

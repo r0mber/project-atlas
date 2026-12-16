@@ -21,7 +21,7 @@
 
 ## Stav
 - [x] Kostra appky (Next.js, Supabase, PWA, přihlášení, layout)
-- [x] 01 Import tréninku (`docs/features/01-import-treninku.md`), formát dat `docs/schema.md`, instrukce trenéra `docs/trainer-prompt.md`
+- [x] 01 Import tréninku (`docs/features/01-import-treninku.md`), formát dat `docs/schema.md`, soubory pro Claude projekt trenéra `docs/trainer/`
 - [ ] Další funkce MVP: specifikace postupně v `docs/features/`
 
 ## Design
