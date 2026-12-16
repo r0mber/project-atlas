@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Download, Play, X } from "lucide-react";
+import { CircleCheck, Download, Play, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { getQueue, type QueuedWorkout } from "@/lib/data/planned-workouts";
+import { getActiveSession, getSessionStats, type SessionStats } from "@/lib/data/workout-sessions";
 import { countLabel, summarizeExercise } from "@/lib/format-plan";
 import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
@@ -18,11 +19,18 @@ function todayLabel() {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Render per request so the date is always today.
   await connection();
-  const queue = await getQueue();
+  const [queue, active, stats, params] = await Promise.all([
+    getQueue(),
+    getActiveSession(),
+    getSessionStats(),
+    searchParams,
+  ]);
   const [next, ...rest] = queue.ok ? queue.items : [];
+  const running = active.ok ? active.value : null;
+  const dbError = !queue.ok ? queue.error : !active.ok ? active.error : null;
 
   return (
     <>
@@ -40,13 +48,26 @@ export default async function HomePage() {
       />
 
       <div className="flex flex-col gap-5">
-        {!queue.ok ? (
+        {dbError ? (
           <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">
-            {queue.error}
+            {dbError}
           </p>
         ) : null}
 
-        {next ? <NextWorkout item={next} /> : <EmptyNext />}
+        {params.hotovo ? (
+          <p className="flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium">
+            <CircleCheck className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            Trénink uložený. Dobrá práce!
+          </p>
+        ) : null}
+
+        {running ? (
+          <RunningWorkout title={running.title} />
+        ) : next ? (
+          <NextWorkout item={next} canStart={active.ok} />
+        ) : (
+          <EmptyNext />
+        )}
 
         <section className="flex flex-col gap-2.5">
           <h2 className="text-[13px] font-semibold text-muted-foreground">Ve frontě</h2>
@@ -69,16 +90,31 @@ export default async function HomePage() {
           )}
         </section>
 
-        <section className="grid grid-cols-2 gap-2.5">
-          <Stat label="Poslední trénink" value="–" />
-          <Stat label="Tento měsíc" value="0 tréninků" />
-        </section>
+        <StatsRow stats={stats.ok ? stats.value : null} />
       </div>
     </>
   );
 }
 
-function NextWorkout({ item }: { item: QueuedWorkout }) {
+function RunningWorkout({ title }: { title: string }) {
+  return (
+    <section className="flex flex-col gap-3.5 rounded-[20px] border border-primary/50 bg-card p-5">
+      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-primary">
+        <Timer className="size-4" aria-hidden="true" />
+        Trénink běží
+      </span>
+      <h2 className="font-heading text-[30px] leading-tight font-bold">{title}</h2>
+      <Button asChild className="h-14 rounded-2xl text-[17px] font-bold">
+        <Link href="/trenink">
+          <Play aria-hidden="true" className="fill-current" />
+          Pokračovat v tréninku
+        </Link>
+      </Button>
+    </section>
+  );
+}
+
+function NextWorkout({ item, canStart }: { item: QueuedWorkout; canStart: boolean }) {
   const { workout } = item;
   return (
     <section className="flex flex-col gap-3.5 rounded-[20px] border border-border bg-card p-5">
@@ -108,11 +144,19 @@ function NextWorkout({ item }: { item: QueuedWorkout }) {
         ))}
       </ol>
 
-      <Button disabled className="h-14 rounded-2xl text-[17px] font-bold">
-        <Play aria-hidden="true" className="fill-current" />
-        Začít trénink
-      </Button>
-      <p className="-mt-1.5 text-center text-xs text-muted-foreground">Režim tréninku přidáme v další funkci.</p>
+      {canStart ? (
+        <Button asChild className="h-14 rounded-2xl text-[17px] font-bold">
+          <Link href={`/trenink/zacit/${item.id}`}>
+            <Play aria-hidden="true" className="fill-current" />
+            Začít trénink
+          </Link>
+        </Button>
+      ) : (
+        <Button disabled className="h-14 rounded-2xl text-[17px] font-bold">
+          <Play aria-hidden="true" className="fill-current" />
+          Začít trénink
+        </Button>
+      )}
     </section>
   );
 }
@@ -149,6 +193,25 @@ function RemoveButton({ id, title }: { id: string; title: string }) {
         <X aria-hidden="true" />
       </Button>
     </form>
+  );
+}
+
+function StatsRow({ stats }: { stats: SessionStats | null }) {
+  let last = "–";
+  if (stats?.lastFinishedAt) {
+    const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(d);
+    const days = Math.round(
+      (Date.parse(fmt(new Date())) - Date.parse(fmt(new Date(stats.lastFinishedAt)))) / 86_400_000,
+    );
+    last = days === 0 ? "dnes" : days === 1 ? "včera" : `před ${days} dny`;
+  }
+  const n = stats?.thisMonth ?? 0;
+  const word = n === 1 ? "trénink" : n >= 2 && n <= 4 ? "tréninky" : "tréninků";
+  return (
+    <section className="grid grid-cols-2 gap-2.5">
+      <Stat label="Poslední trénink" value={last} />
+      <Stat label="Tento měsíc" value={`${n} ${word}`} />
+    </section>
   );
 }
 

@@ -2,13 +2,13 @@ import type { PlannedExercise, PlannedSet, PlannedWorkout } from "@/lib/schemas/
 
 const num = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 1 });
 
-function repsLabel(set: PlannedSet) {
+export function repsLabel(set: PlannedSet) {
   if (set.duration_s !== undefined) return `${set.duration_s} s`;
   const reps = set.reps_max && set.reps_max !== set.reps ? `${set.reps}–${set.reps_max}` : `${set.reps}`;
   return set.kind === "amrap" ? `${reps}+` : reps;
 }
 
-function weightLabel(set: PlannedSet) {
+export function weightLabel(set: PlannedSet) {
   return set.weight_kg == null ? "vlastní váha" : `${num.format(set.weight_kg)} kg`;
 }
 
