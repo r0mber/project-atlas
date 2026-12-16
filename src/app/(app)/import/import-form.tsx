@@ -7,11 +7,11 @@ import { countLabel, summarizeExercise } from "@/lib/format-plan";
 import { parsePlan } from "@/lib/schemas/plan";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { checkPlanAgainstCatalog } from "@/lib/exercises/plan-check";
+import { samplePlan } from "@/lib/exercises/sample-plan";
 import type { NewExercise } from "@/lib/schemas/plan";
 import { cn } from "@/lib/utils";
 import { importPlan, type ImportState } from "./actions";
 
-const SAMPLE_URL = "/samples/plan-ukazka.json";
 
 export function ImportForm({ queuedCount, catalog }: { queuedCount: number; catalog: CatalogExercise[] | null }) {
   const [state, formAction, pending] = useActionState<ImportState, FormData>(importPlan, {});
@@ -38,15 +38,17 @@ export function ImportForm({ queuedCount, catalog }: { queuedCount: number; cata
     setText(await file.text());
   }
 
-  async function loadSample() {
-    try {
-      const res = await fetch(SAMPLE_URL);
-      if (!res.ok) throw new Error(String(res.status));
-      setLoadError(null);
-      setText(await res.text());
-    } catch {
-      setLoadError("Ukázku se nepodařilo načíst.");
+  function loadSample() {
+    if (!catalog) return setLoadError("Číselník cviků se nepodařilo načíst, ukázka nejde vytvořit.");
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date());
+    const plan = samplePlan(catalog, today);
+    if (!plan) {
+      return setLoadError(
+        "Číselník cviků je prázdný, ukázka nemá z čeho vzniknout. Nejdřív ho naplň: Nastavení → Číselník cviků → Import od trenéra.",
+      );
     }
+    setLoadError(null);
+    setText(JSON.stringify(plan, null, 2));
   }
 
   return (

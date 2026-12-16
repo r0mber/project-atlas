@@ -84,7 +84,7 @@ Protokol navíc (volitelné klíče): u cviku `exercise_id`, `replaced_with_id`,
 
 Neznámé klíče appka odmítne (překlep se tak hned ukáže). Appka snese i JSON zabalený v bloku ```` ```json ````.
 
-Ukázka: [`public/samples/plan-ukazka.json`](../public/samples/plan-ukazka.json).
+Ukázka formátu: [`docs/trainer/atlas-plan-ukazka.json`](trainer/atlas-plan-ukazka.json). Tlačítko „Vložit ukázku“ v Importu sestaví ukázkový plán z cviků, které jsou v číselníku (`src/lib/exercises/sample-plan.ts`).
 
 ## Protokol `atlas.protocol/v1`
 
