@@ -11,7 +11,7 @@
   --card-foreground: #f2f3f5;
   --popover: #17191c;
   --popover-foreground: #f2f3f5;
-  --primary: #c6f24e; /* lime accent */
+  --primary: #a78bfa; /* amethyst accent */
   --primary-foreground: #0e0f11;
   --secondary: #1b1e22;
   --secondary-foreground: #f2f3f5;
@@ -23,8 +23,11 @@
   --destructive: #ff6b5e;
   --border: #262a2f;
   --input: #2c3036;
-  --ring: #c6f24e;
+  --ring: #a78bfa;
   --nav: #121417;
+  /* brand gradient: blue -> amethyst -> pink */
+  --gradient-start: #4f8fea;
+  --gradient-end: #d65fd6;
 }
 
 @theme inline {
@@ -56,6 +59,18 @@
   --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Brand gradient for primary buttons, selected chips, wordmark, chart lines. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(90deg, var(--gradient-start), var(--primary), var(--gradient-end));
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(90deg, var(--gradient-start), var(--primary), var(--gradient-end));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @layer base {

@@ -48,7 +48,7 @@ export function SideNav() {
   const isActive = useIsActive();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 border-r border-border bg-nav px-4 py-8 md:flex">
-      <Link href="/" className="px-3 font-heading text-2xl font-bold tracking-tight">
+      <Link href="/" className="self-start px-3 font-heading text-2xl font-bold tracking-tight text-brand-gradient">
         Atlas
       </Link>
       <nav aria-label="Hlavní navigace" className="flex flex-col gap-1">
