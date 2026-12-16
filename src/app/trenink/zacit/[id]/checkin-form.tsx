@@ -105,6 +105,17 @@ export function CheckInForm({ plannedId }: { plannedId: string }) {
       </label>
 
       <label className="flex flex-col gap-2">
+        <span className="text-sm font-semibold">Tělesná váha v kg (nepovinné)</span>
+        <Input
+          name="body_weight_kg"
+          inputMode="decimal"
+          maxLength={6}
+          placeholder="např. 82,5"
+          className="h-12 rounded-xl"
+        />
+      </label>
+
+      <label className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Poznámka (nepovinné)</span>
         <Input name="note" maxLength={500} placeholder="stres, málo jídla, nový čas…" className="h-12 rounded-xl" />
       </label>

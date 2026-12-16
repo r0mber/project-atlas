@@ -14,12 +14,18 @@ const optionalText = (max: number) => z.string().trim().max(max).optional();
 export const SKIP_REASONS = ["occupied", "pain", "fatigue", "time", "equipment", "other"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
+/** What went wrong in a set: incomplete rep, spotter helped, form broke down. */
+export const SET_ISSUES = ["incomplete", "spotted", "form"] as const;
+export type SetIssue = (typeof SET_ISSUES)[number];
+
 /** Catalog references and skip reason, added later as optional keys (older protocols still validate). */
 const exerciseRefs = {
   exercise_id: exerciseCodeSchema.optional(),
   replaced_with_id: exerciseCodeSchema.optional(),
   skip_reason: z.enum(SKIP_REASONS).optional(),
   skip_note: optionalText(300),
+  /** Pain during this exercise. */
+  pain: optionalText(300),
 };
 
 export const loggedSetSchema = z
@@ -36,6 +42,7 @@ export const loggedSetSchema = z
     /** Planned set that was not done (reps and weight_kg are null). */
     skipped: z.literal(true).optional(),
     skip_reason: z.enum(SKIP_REASONS).optional(),
+    issues: z.array(z.enum(SET_ISSUES)).max(3).optional(),
   })
   .strict();
 
@@ -83,6 +90,7 @@ export const protocolSchema = z
         soreness: score,
         pain: optionalText(300),
         note: optionalText(500),
+        body_weight_kg: z.number().min(20).max(300).optional(),
       })
       .strict(),
     exercises: z.array(z.discriminatedUnion("type", [loggedStrengthSchema, loggedCardioSchema])),

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
-import { SKIP_REASONS } from "@/lib/schemas/protocol";
+import { SET_ISSUES, SKIP_REASONS } from "@/lib/schemas/protocol";
 import { describeSessionError } from "@/lib/data/workout-sessions";
 import { resolvePlanned } from "@/lib/exercises/catalog";
 
@@ -24,6 +24,7 @@ const checkinSchema = z.object({
   soreness: score,
   pain: z.string().trim().max(300).optional(),
   note: z.string().trim().max(500).optional(),
+  body_weight_kg: z.coerce.number().min(20).max(300).optional(),
 });
 
 export type StartState = { error?: string };
@@ -40,8 +41,15 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
     soreness: formData.get("soreness"),
     pain: formData.get("pain") || undefined,
     note: formData.get("note") || undefined,
+    body_weight_kg: String(formData.get("body_weight_kg") ?? "").trim().replace(",", ".") || undefined,
   });
-  if (!checkin.success) return { error: "Vyplň spánek, energii a svalovku (1–5)." };
+  if (!checkin.success) {
+    return {
+      error: checkin.error.issues.some((i) => i.path[0] === "body_weight_kg")
+        ? "Tělesná váha musí být číslo od 20 do 300 kg (nebo nech prázdné)."
+        : "Vyplň spánek, energii a svalovku (1–5).",
+    };
+  }
 
   const supabase = await createClient();
 
@@ -124,6 +132,7 @@ const setSchema = z.object({
   completedAt: z.iso.datetime({ offset: true }),
   skipped: z.boolean().default(false),
   skipReason: z.enum(SKIP_REASONS).nullable().default(null),
+  issues: z.array(z.enum(SET_ISSUES)).max(3).default([]),
 });
 
 export type SetInput = z.input<typeof setSchema>;
@@ -151,6 +160,7 @@ export async function saveSet(input: SetInput): Promise<ActionResult> {
     completed_at: s.completedAt,
     skipped: s.skipped,
     skip_reason: s.skipped ? s.skipReason : null,
+    issues: s.skipped ? [] : [...new Set(s.issues)],
   });
   return error ? fail(describeSessionError(error)) : { ok: true };
 }
@@ -174,6 +184,7 @@ const exercisePatchSchema = z
     skipped: z.boolean(),
     skipReason: z.enum(SKIP_REASONS).nullable(),
     skipNote: z.string().trim().max(300).nullable(),
+    pain: z.string().trim().max(300).nullable(),
     notes: z.string().trim().max(500).nullable(),
     cardio: z.object({
       durationMin: z.number().min(0).max(600).nullable(),
@@ -203,6 +214,7 @@ export async function updateExercise(id: string, patch: ExercisePatch): Promise<
   if (p.skipped !== undefined) row.skipped = p.skipped;
   if (p.skipReason !== undefined) row.skip_reason = p.skipReason;
   if (p.skipNote !== undefined) row.skip_note = p.skipNote || null;
+  if (p.pain !== undefined) row.pain = p.pain || null;
   if (p.notes !== undefined) row.notes = p.notes || null;
   if (p.cardio) {
     row.duration_min = p.cardio.durationMin;

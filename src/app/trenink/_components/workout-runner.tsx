@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
+  Bandage,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -46,10 +47,11 @@ import { ReplaceSheet, type Replacement } from "./replace-sheet";
 import { SkipSheet, type SkipChoice } from "./skip-sheet";
 import { useSwipe } from "./use-swipe";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
-import { SKIP_REASON_LABEL } from "@/lib/workout/skip";
+import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
+import { PainSheet } from "./pain-sheet";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
-type SheetName = "order" | "replace" | "finish" | "skip" | "skipSet";
+type SheetName = "order" | "replace" | "finish" | "skip" | "skipSet" | "pain";
 
 /** Local UI state that survives a reload (which exercise is open, running rest). */
 type Stored = { currentId?: string; rest?: Rest | null };
@@ -184,6 +186,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
       completedAt: new Date().toISOString(),
       skipped: false,
       skipReason: null,
+      issues: values.issues,
     };
     const nextSets = [...sets, set];
     setSets(nextSets);
@@ -284,6 +287,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
       completedAt: new Date().toISOString(),
       skipped: true,
       skipReason: reason,
+      issues: [],
     }));
     const nextSets = [...sets, ...created];
     setSets(nextSets);
@@ -424,7 +428,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
           <ExerciseMeta exercise={current} />
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-1.5">
           <ActionButton icon={SkipForward} label="Později" onClick={postpone} disabled={exercises.length < 2} />
           <ActionButton icon={Replace} label="Nahradit" onClick={() => setSheet("replace")} />
           {current.skipped ? (
@@ -432,7 +436,17 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
           ) : (
             <ActionButton icon={ChevronRight} label="Vynechat" onClick={() => setSheet("skip")} />
           )}
+          <ActionButton icon={Bandage} label="Bolest" onClick={() => setSheet("pain")} />
         </div>
+        {current.pain ? (
+          <button
+            type="button"
+            onClick={() => setSheet("pain")}
+            className="-mt-1 rounded-xl border border-destructive/40 px-3 py-2.5 text-left text-sm text-destructive"
+          >
+            Bolest: {current.pain}
+          </button>
+        ) : null}
 
         {current.plan.type === "strength" ? (
           <>
@@ -509,6 +523,7 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
                 weightKg: editingSet.weightKg,
                 rpe: editingSet.rpe,
                 note: editingSet.note ?? "",
+                issues: editingSet.issues,
               }}
               timed={editingSet.durationS !== null}
               perSide={current.plan.per_side ?? false}
@@ -591,6 +606,17 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
           onClose={() => setSheet(null)}
         />
       ) : null}
+      {sheet === "pain" ? (
+        <PainSheet
+          exerciseName={displayName(current)}
+          initial={current.pain ?? ""}
+          onSave={(pain) => {
+            setSheet(null);
+            patchExercise(current, { pain }, { pain }, "pain");
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
       {sheet === "skip" ? (
         <SkipSheet
           title="Vynechat cvik"
@@ -670,7 +696,7 @@ function ActionButton({
   return (
     <Button
       variant="secondary"
-      className="h-11 rounded-xl px-2 text-[13px] text-muted-foreground"
+      className="h-14 flex-col gap-0.5 rounded-xl px-1 text-[12px] text-muted-foreground"
       onClick={onClick}
       disabled={disabled}
     >
@@ -759,6 +785,7 @@ function SetList({
                   kind !== "working" ? KIND_LABEL[kind] : null,
                   row.logged && !skipped && row.planned ? `plán ${plannedLabel(row.planned)}` : null,
                   row.logged && !row.planned ? "série navíc" : null,
+                  ...(row.logged?.issues ?? []).map((i) => SET_ISSUE_LABEL[i].toLowerCase()),
                   row.logged?.note,
                 ]
                   .filter(Boolean)

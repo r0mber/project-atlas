@@ -1,5 +1,6 @@
 import type { PlannedSet, StrengthExercise } from "@/lib/schemas/plan";
 import type { SessionExercise, SessionSet } from "./types";
+import type { SetIssue } from "@/lib/schemas/protocol";
 
 /** Rest after a set when neither the set nor the exercise says otherwise. */
 export const DEFAULT_REST_S = 90;
@@ -60,6 +61,7 @@ export type SetDraft = {
   weightKg: number | null;
   rpe: number | null;
   note: string;
+  issues: SetIssue[];
 };
 
 /**
@@ -81,6 +83,7 @@ export function prefillDraft(ex: SessionExercise, sets: SessionSet[], plannedInd
       weightKg: last?.weightKg ?? null,
       rpe: null,
       note: "",
+      issues: [],
     };
   }
 
@@ -98,6 +101,7 @@ export function prefillDraft(ex: SessionExercise, sets: SessionSet[], plannedInd
     weightKg,
     rpe: null,
     note: "",
+    issues: [],
   };
 }
 
