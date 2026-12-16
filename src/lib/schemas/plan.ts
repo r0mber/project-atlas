@@ -13,6 +13,13 @@ export const PLAN_SCHEMA_ID = "atlas.plan/v1";
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 
+/** Code of an exercise in the catalog (číselník), e.g. "bench-press". */
+export const exerciseCodeSchema = z
+  .string()
+  .trim()
+  .max(60)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "Kód cviku: malá písmena bez diakritiky, číslice a pomlčky." });
+
 export const plannedSetSchema = z
   .object({
     kind: z.enum(["warmup", "working", "backoff", "drop", "amrap"]).default("working"),
@@ -35,6 +42,8 @@ export const plannedSetSchema = z
 export const strengthExerciseSchema = z
   .object({
     type: z.literal("strength"),
+    // Optional in the schema so workouts imported before the catalog still load; the import requires it.
+    exercise_id: exerciseCodeSchema.optional(),
     name: text(120),
     equipment: optionalText(60),
     group: optionalText(10),
@@ -48,6 +57,7 @@ export const strengthExerciseSchema = z
 export const cardioExerciseSchema = z
   .object({
     type: z.literal("cardio"),
+    exercise_id: exerciseCodeSchema.optional(),
     name: text(120),
     duration_min: z.number().min(1).max(300),
     distance_km: z.number().min(0).max(200).optional(),
@@ -78,11 +88,23 @@ export const plannedWorkoutSchema = z
   })
   .strict();
 
+/** An exercise the trainer wants that is not in the catalog yet; the import adds it. */
+export const newExerciseSchema = z
+  .object({
+    exercise_id: exerciseCodeSchema,
+    name: text(120),
+    type: z.enum(["strength", "cardio"]),
+    muscle_group: z.enum(["chest", "back", "shoulders", "arms", "legs", "glutes", "core", "full_body", "cardio"]),
+    equipment: z.enum(["barbell", "dumbbell", "kettlebell", "machine", "cable", "bodyweight", "band", "cardio_machine", "other"]),
+  })
+  .strict();
+
 export const planSchema = z
   .object({
     schema: z.literal(PLAN_SCHEMA_ID),
     created_at: z.iso.date().optional(),
     trainer_note: optionalText(2000),
+    new_exercises: z.array(newExerciseSchema).max(20).optional(),
     workouts: z.array(plannedWorkoutSchema).min(1).max(10),
   })
   .strict();
@@ -93,6 +115,7 @@ export type CardioExercise = z.infer<typeof cardioExerciseSchema>;
 export type PlannedExercise = z.infer<typeof plannedExerciseSchema>;
 export type PlannedWorkout = z.infer<typeof plannedWorkoutSchema>;
 export type Plan = z.infer<typeof planSchema>;
+export type NewExercise = z.infer<typeof newExerciseSchema>;
 
 export type ParseResult = { ok: true; plan: Plan } | { ok: false; errors: string[] };
 
@@ -118,7 +141,12 @@ export function parsePlan(raw: string): ParseResult {
   return { ok: false, errors };
 }
 
-const PATH_LABELS: Record<string, string> = { workouts: "trénink", exercises: "cvik", sets: "série" };
+const PATH_LABELS: Record<string, string> = {
+  workouts: "trénink",
+  exercises: "cvik",
+  sets: "série",
+  new_exercises: "nový cvik",
+};
 
 /** ["workouts", 0, "exercises", 2, "name"] -> "trénink 1 › cvik 3 › name" */
 function formatPath(path: PropertyKey[]) {

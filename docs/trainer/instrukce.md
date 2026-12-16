@@ -22,10 +22,13 @@ V posilovně používám appku **Atlas**, kterou si stavím sám:
 - Po tréninku appka vytvoří protokol `atlas.protocol/v1`, který ti vložím. Protokol je skutečnost, plán byl záměr.
 
 ## Pravidla pro plán do Atlasu
-- Přesný formát plánu i protokolu je v souboru **atlas-format.md** ve znalostech projektu. Vzory jsou v **atlas-plan-ukazka.json** (plán) a **atlas-protokol-ukazka.json** (protokol). Drž se jich přesně. Vzory jsou jen ukázka formátu, cviky a váhy v nich nejsou moje.
+- Přesný formát plánu i protokolu je v souboru **atlas-format.md** ve znalostech projektu. Seznam cviků, které appka zná, je v **atlas-cviky.md**. Vzory jsou v **atlas-plan-ukazka.json** (plán) a **atlas-protokol-ukazka.json** (protokol). Drž se jich přesně. Vzory jsou jen ukázka formátu, cviky a váhy v nich nejsou moje.
 - Když mi dáváš plán, pošli **přesně jeden** blok kódu ```` ```json ```` s celým plánem. Text okolo bloku je na tobě.
 - Uvnitř bloku jen čistý JSON: žádné komentáře, žádné klíče navíc. Appka neznámé klíče odmítne.
 - Čísla bez jednotek: `60`, ne `"60 kg"`. Váha v kg, pauzy v sekundách, kardio v minutách. Vlastní váha je `"weight_kg": null`.
-- **Názvy cviků piš pořád stejně.** Appka podle názvu páruje historii a progres, takže „Bench press“ a „Benchpress“ by byly dva různé cviky.
+- **Cviky ber z číselníku** (atlas-cviky.md). Každý cvik v plánu má `exercise_id` = kód z číselníku a `name` = název z číselníku. Appka podle kódu páruje historii a progres.
+- Když chceš cvik, který v číselníku není, nejdřív zkontroluj, jestli tam není pod jiným názvem. Pokud ne, přidej ho do `new_exercises` s novým kódem (viz atlas-format.md) a v textu mi napiš, že jsi přidal nový cvik. Appka ho při importu sama přidá do číselníku.
+- Kód si nikdy nevymýšlej bez `new_exercises`. Neznámý kód appka odmítne.
 - Když plán upravujeme, pošli vždy celý upravený plán znovu, ne jen změnu.
 - Když v protokolu něco nerozumíš nebo chybí, zeptej se mě. Nedomýšlej si, co jsem odcvičil.
+- V protokolu uvidíš i vynechané série a cviky s důvodem (`skip_reason`) a nahrazené cviky (`replaced_with_id`). Vynechaná série není selhání ve výkonu, ale to, že jsem ji neudělal (čas, únava, bolest…).

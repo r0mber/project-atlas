@@ -6,7 +6,11 @@ import { addDays, daysBetween, pragueDay, weekStart } from "./dates";
 export type ProgressSet = {
   sessionId: string;
   startedAt: string;
-  /** Actual exercise name (replacement if the exercise was swapped). */
+  /** Pairing key: catalog code, or "nazev:<name>" for exercises not in the catalog. */
+  key: string;
+  /** Catalog code, null when the exercise could not be paired. */
+  code: string | null;
+  /** Exercise name (replacement if the exercise was swapped). */
   exercise: string;
   kind: string;
   reps: number | null;
@@ -165,6 +169,8 @@ export function personalRecords(sets: ProgressSet[], mode: ExerciseMode, points:
 }
 
 export type ExerciseOverview = {
+  key: string;
+  code: string | null;
   name: string;
   mode: ExerciseMode;
   sessions: number;
@@ -179,7 +185,8 @@ export type ExerciseOverview = {
 export function exerciseOverviews(sets: ProgressSet[]): ExerciseOverview[] {
   const byName = groupByExercise(sets);
   const out: ExerciseOverview[] = [];
-  for (const [name, list] of byName) {
+  for (const [key, list] of byName) {
+    const { code, exercise: name } = list[list.length - 1];
     const mode = exerciseMode(list);
     const points = sessionPoints(list, mode);
     if (!points.length) continue;
@@ -188,6 +195,8 @@ export function exerciseOverviews(sets: ProgressSet[]): ExerciseOverview[] {
     const last = points[points.length - 1];
     const lastStartedAt = list.reduce((a, s) => (s.startedAt > a ? s.startedAt : a), list[0].startedAt);
     out.push({
+      key,
+      code,
       name,
       mode,
       sessions: points.length,
@@ -200,12 +209,18 @@ export function exerciseOverviews(sets: ProgressSet[]): ExerciseOverview[] {
   return out.sort((a, b) => b.lastStartedAt.localeCompare(a.lastStartedAt) || a.name.localeCompare(b.name, "cs"));
 }
 
+/** Link to the progress of one exercise: by catalog code, or by name when not paired. */
+export function progressHref(o: { code: string | null; name: string }, metric?: MetricKey) {
+  const base = o.code ? `/progres/cvik?cvik=${encodeURIComponent(o.code)}` : `/progres/cvik?nazev=${encodeURIComponent(o.name)}`;
+  return metric ? `${base}&m=${metric}` : base;
+}
+
 export function groupByExercise(sets: ProgressSet[]) {
   const map = new Map<string, ProgressSet[]>();
   for (const s of sets) {
-    const list = map.get(s.exercise) ?? [];
+    const list = map.get(s.key) ?? [];
     list.push(s);
-    map.set(s.exercise, list);
+    map.set(s.key, list);
   }
   return map;
 }

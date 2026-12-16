@@ -13,6 +13,7 @@ import {
   fmtNum,
   fmtTopSet,
   personalRecords,
+  progressHref,
   sessionPoints,
   type MetricKey,
 } from "@/lib/progress/stats";
@@ -25,8 +26,10 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 /** Charts, personal records and per-workout history of one exercise. */
 export default async function ExerciseProgressPage({ searchParams }: PageProps<"/progres/cvik">) {
   const query = await searchParams;
-  const name = first(query.nazev)?.trim();
-  if (!name) notFound();
+  // ?cvik=<catalog code>; ?nazev=<name> for exercises outside the catalog and old links.
+  const code = first(query.cvik)?.trim();
+  const byName = first(query.nazev)?.trim();
+  if (!code && !byName) notFound();
 
   const loaded = await getProgressSets();
   if (!loaded.ok) {
@@ -36,8 +39,12 @@ export default async function ExerciseProgressPage({ searchParams }: PageProps<"
       </p>
     );
   }
-  const sets = loaded.value.filter((s) => s.exercise === name);
+  const sets = loaded.value.filter((s) =>
+    code ? s.code === code : s.key === `nazev:${byName}` || s.exercise === byName,
+  );
   if (!sets.length) notFound();
+  const latest = sets[sets.length - 1];
+  const name = latest.exercise;
 
   const mode = exerciseMode(sets);
   const points = sessionPoints(sets, mode);
@@ -55,7 +62,7 @@ export default async function ExerciseProgressPage({ searchParams }: PageProps<"
       detail: `${fmtTopSet(p.top)} · ${p.sets} ${p.sets === 1 ? "série" : p.sets < 5 ? "série" : "sérií"}`,
       record: p.records.includes(metric),
     }));
-  const href = (m: MetricKey) => `/progres/cvik?nazev=${encodeURIComponent(name)}&m=${m}`;
+  const href = (m: MetricKey) => progressHref({ code: latest.code, name }, m);
 
   return (
     <>

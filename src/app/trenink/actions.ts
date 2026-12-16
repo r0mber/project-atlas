@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { plannedWorkoutSchema } from "@/lib/schemas/plan";
+import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
+import { SKIP_REASONS } from "@/lib/schemas/protocol";
 import { describeSessionError } from "@/lib/data/workout-sessions";
+import { resolvePlanned } from "@/lib/exercises/catalog";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -63,6 +65,14 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
   const workout = plannedWorkoutSchema.safeParse(planned.workout);
   if (!workout.success) return { error: "Trénink má neplatný formát." };
 
+  // Pair every exercise with the catalog (by code; plans imported before the catalog by name).
+  const { data: catalog, error: catalogError } = await supabase
+    .from("exercises")
+    .select("id, code, name, aliases")
+    .limit(2000);
+  if (catalogError) return { error: describeSessionError(catalogError) };
+  const resolved = workout.data.exercises.map((ex) => resolvePlanned(catalog ?? [], ex));
+
   const { data: session, error: sessionError } = await supabase
     .from("workout_sessions")
     .insert({
@@ -83,7 +93,8 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
       plan_index: i,
       sort_order: i,
       type: ex.type,
-      name: ex.name,
+      name: resolved[i]?.name ?? ex.name,
+      exercise_id: resolved[i]?.id ?? null,
     })),
   );
   if (exercisesError) {
@@ -111,6 +122,8 @@ const setSchema = z.object({
   rpe: z.number().min(1).max(10).nullable(),
   note: z.string().trim().max(300).nullable(),
   completedAt: z.iso.datetime({ offset: true }),
+  skipped: z.boolean().default(false),
+  skipReason: z.enum(SKIP_REASONS).nullable().default(null),
 });
 
 export type SetInput = z.input<typeof setSchema>;
@@ -136,6 +149,8 @@ export async function saveSet(input: SetInput): Promise<ActionResult> {
     rpe: s.rpe,
     note: s.note || null,
     completed_at: s.completedAt,
+    skipped: s.skipped,
+    skip_reason: s.skipped ? s.skipReason : null,
   });
   return error ? fail(describeSessionError(error)) : { ok: true };
 }
@@ -152,8 +167,13 @@ export async function deleteSet(id: string): Promise<ActionResult> {
 
 const exercisePatchSchema = z
   .object({
-    replacedWith: z.string().trim().max(120).nullable(),
+    /** Replace with a catalog exercise and its planned sets; null = back to the plan. */
+    replacement: z
+      .object({ exerciseId: uuid, name: z.string().trim().min(1).max(120), plan: plannedExerciseSchema })
+      .nullable(),
     skipped: z.boolean(),
+    skipReason: z.enum(SKIP_REASONS).nullable(),
+    skipNote: z.string().trim().max(300).nullable(),
     notes: z.string().trim().max(500).nullable(),
     cardio: z.object({
       durationMin: z.number().min(0).max(600).nullable(),
@@ -167,7 +187,7 @@ const exercisePatchSchema = z
 
 export type ExercisePatch = z.input<typeof exercisePatchSchema>;
 
-/** Replace with another exercise, skip, notes or cardio results. */
+/** Replace with another exercise, skip (with a reason), notes or cardio results. */
 export async function updateExercise(id: string, patch: ExercisePatch): Promise<ActionResult> {
   await requireUser();
   const parsed = exercisePatchSchema.safeParse(patch);
@@ -175,8 +195,14 @@ export async function updateExercise(id: string, patch: ExercisePatch): Promise<
   const p = parsed.data;
 
   const row: Record<string, unknown> = {};
-  if (p.replacedWith !== undefined) row.replaced_with = p.replacedWith || null;
+  if (p.replacement !== undefined) {
+    row.replaced_with = p.replacement?.name ?? null;
+    row.replaced_exercise_id = p.replacement?.exerciseId ?? null;
+    row.replacement = p.replacement?.plan ?? null;
+  }
   if (p.skipped !== undefined) row.skipped = p.skipped;
+  if (p.skipReason !== undefined) row.skip_reason = p.skipReason;
+  if (p.skipNote !== undefined) row.skip_note = p.skipNote || null;
   if (p.notes !== undefined) row.notes = p.notes || null;
   if (p.cardio) {
     row.duration_min = p.cardio.durationMin;

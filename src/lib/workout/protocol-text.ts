@@ -1,4 +1,5 @@
 import type { LoggedExercise, LoggedSet, Protocol } from "@/lib/schemas/protocol";
+import { SKIP_REASON_LABEL } from "./skip";
 
 /** Readable Czech text of a protocol, for people (and for pasting anywhere). */
 
@@ -28,14 +29,24 @@ export function statusLabel(ex: LoggedExercise) {
     case "partial":
       return "částečně";
     case "skipped":
-      return "vynecháno";
+      return ex.skip_reason ? `vynecháno: ${SKIP_REASON_LABEL[ex.skip_reason].toLowerCase()}` : "vynecháno";
     case "replaced":
       return ex.replaced_with ? `nahrazeno: ${ex.replaced_with}` : "nahrazeno";
   }
 }
 
 /** "8 × 52,5 kg · RPE 8,5" */
-export function setLabel(set: { reps?: number | null; duration_s?: number; weight_kg?: number | null; rpe?: number | null }) {
+export function setLabel(set: {
+  reps?: number | null;
+  duration_s?: number;
+  weight_kg?: number | null;
+  rpe?: number | null;
+  skipped?: boolean;
+  skip_reason?: keyof typeof SKIP_REASON_LABEL;
+}) {
+  if (set.skipped) {
+    return set.skip_reason ? `vynecháno (${SKIP_REASON_LABEL[set.skip_reason].toLowerCase()})` : "vynecháno";
+  }
   const amount = set.duration_s !== undefined ? `${set.duration_s} s` : `${set.reps ?? 0} ×`;
   const weight = set.weight_kg == null ? "vlastní váha" : `${num.format(set.weight_kg)} kg`;
   const parts = [`${amount} ${weight}`];
@@ -110,6 +121,7 @@ export function protocolToText(p: Protocol): string {
         lines.push(line);
       });
     }
+    if (ex.skip_note) lines.push(`   Proč vynecháno: ${ex.skip_note}`);
     if (ex.notes) lines.push(`   Poznámka: ${ex.notes}`);
   });
 

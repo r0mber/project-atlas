@@ -5,12 +5,15 @@ import { CircleAlert, CircleCheck, FileUp, Loader2, Sparkles } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { countLabel, summarizeExercise } from "@/lib/format-plan";
 import { parsePlan } from "@/lib/schemas/plan";
+import type { CatalogExercise } from "@/lib/exercises/catalog";
+import { checkPlanAgainstCatalog } from "@/lib/exercises/plan-check";
+import type { NewExercise } from "@/lib/schemas/plan";
 import { cn } from "@/lib/utils";
 import { importPlan, type ImportState } from "./actions";
 
 const SAMPLE_URL = "/samples/plan-ukazka.json";
 
-export function ImportForm({ queuedCount }: { queuedCount: number }) {
+export function ImportForm({ queuedCount, catalog }: { queuedCount: number; catalog: CatalogExercise[] | null }) {
   const [state, formAction, pending] = useActionState<ImportState, FormData>(importPlan, {});
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"append" | "replace">("append");
@@ -18,7 +21,10 @@ export function ImportForm({ queuedCount }: { queuedCount: number }) {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const deferredText = useDeferredValue(text);
-  const result = deferredText.trim() ? parsePlan(deferredText) : null;
+  const parsed = deferredText.trim() ? parsePlan(deferredText) : null;
+  // Same catalog check as on the server, so problems show before tapping import.
+  const result = parsed?.ok && catalog ? checkPlanAgainstCatalog(parsed.plan, catalog) : parsed;
+  const toAdd: NewExercise[] = result?.ok && "toAdd" in result ? (result.toAdd as NewExercise[]) : [];
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -96,6 +102,12 @@ export function ImportForm({ queuedCount }: { queuedCount: number }) {
             Plán je v pořádku: {result.plan.workouts.length}{" "}
             {result.plan.workouts.length === 1 ? "trénink" : result.plan.workouts.length < 5 ? "tréninky" : "tréninků"}
           </p>
+          {toAdd.length ? (
+            <div className="flex flex-col gap-1 rounded-xl bg-background px-3.5 py-3 text-sm">
+              <span className="font-semibold">Trenér přidává do číselníku nové cviky:</span>
+              <span className="text-muted-foreground">{toAdd.map((e) => e.name).join(", ")}</span>
+            </div>
+          ) : null}
           {result.plan.trainer_note ? (
             <p className="rounded-xl bg-background px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
               {result.plan.trainer_note}
@@ -141,7 +153,7 @@ export function ImportForm({ queuedCount }: { queuedCount: number }) {
       ) : null}
       <input type="hidden" name="mode" value={mode} />
 
-      <Button type="submit" disabled={!result?.ok || pending} className="h-14 rounded-2xl text-[17px] font-bold">
+      <Button type="submit" disabled={!result?.ok || !catalog || pending} className="h-14 rounded-2xl text-[17px] font-bold">
         {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
         {mode === "replace" && queuedCount > 0 ? "Nahradit frontu" : "Přidat do fronty"}
       </Button>

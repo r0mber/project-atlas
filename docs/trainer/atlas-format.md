@@ -2,6 +2,8 @@
 
 Tenhle soubor popisuje, jak si s appkou Atlas předáváme data. Ukázky jsou v souborech `atlas-plan-ukazka.json` a `atlas-protokol-ukazka.json`. Slouží jen jako vzor formátu: cviky a váhy v nich jsou vymyšlené, nevycházej z nich při plánování.
 
+Cviky se vybírají z **číselníku** v souboru `atlas-cviky.md`. Každý cvik tam má stálý kód (`exercise_id`), podle kterého appka páruje historii a progres.
+
 # Plán `atlas.plan/v1`
 
 ```
@@ -9,6 +11,7 @@ Tenhle soubor popisuje, jak si s appkou Atlas předáváme data. Ukázky jsou v 
   "schema": "atlas.plan/v1",            // povinné, přesně takhle
   "created_at": "YYYY-MM-DD",           // dnešní datum
   "trainer_note": string?,              // vzkaz k plánu (max 2000 znaků)
+  "new_exercises": [ NovýCvik ]?,       // jen když chceš cvik, který v číselníku není (max 20)
   "workouts": [                         // 1–10 tréninků v pořadí, obvykle 1–2
     {
       "title": string,                  // max 120 znaků, např. "Full body A"
@@ -26,7 +29,8 @@ Cvik = SilovýCvik | Kardio
 
 SilovýCvik = {
   "type": "strength",
-  "name": string,                       // max 120
+  "exercise_id": string,                // kód z atlas-cviky.md (nebo z new_exercises), povinné
+  "name": string,                       // název z číselníku, max 120
   "equipment": string?,                 // max 60
   "group": string?,                     // stejné písmeno = supersérie ("A", "B")
   "rest_s": integer?,                   // pauza po sérii, 0–900 s
@@ -49,6 +53,7 @@ Série = {
 
 Kardio = {
   "type": "cardio",
+  "exercise_id": string,                // kód z atlas-cviky.md, povinné
   "name": string,
   "duration_min": number,               // 1–300
   "distance_km": number?,
@@ -56,8 +61,22 @@ Kardio = {
   "target_hr": { "min": integer, "max": integer }?,
   "notes": string?
 }
+
+NovýCvik = {
+  "exercise_id": string,                // nový kód: malá písmena bez diakritiky, číslice a pomlčky, např. "landmine-press"
+  "name": string,                       // český název, max 120
+  "type": "strength" | "cardio",
+  "muscle_group": "chest" | "back" | "shoulders" | "arms" | "legs" | "glutes" | "core" | "full_body" | "cardio",
+  "equipment": "barbell" | "dumbbell" | "kettlebell" | "machine" | "cable" | "bodyweight" | "band" | "cardio_machine" | "other"
+}
 ```
 `?` = volitelné, klíč vynech úplně (nepiš `null`, kromě `weight_kg`).
+
+## Číselník cviků
+- Každý cvik v plánu má `exercise_id` = kód z `atlas-cviky.md` a `name` = název z té tabulky. `type` musí sedět s typem v číselníku.
+- Cvik, který v číselníku není: dej ho do `new_exercises` s novým kódem a v tréninku na něj odkaž stejným `exercise_id`. Appka ho při importu přidá do číselníku. Nejdřív ale zkontroluj, jestli tam už není pod jiným názvem.
+- Kód, který není v číselníku ani v `new_exercises`, appka odmítne a plán nejde nahrát.
+- Když tě požádám o doplnění číselníku, pošli seznam ve formátu `{"schema": "atlas.exercises/v1", "exercises": [ NovýCvik + volitelně "aliases": [string] ]}`. Appka přidá jen cviky, které ještě nezná.
 
 # Protokol `atlas.protocol/v1` (co dostaneš z appky)
 
@@ -72,11 +91,13 @@ Kardio = {
   "checkin": { "sleep": 1–5, "energy": 1–5, "soreness": 1–5, "pain": string?, "note": string? },
       // sleep 1 špatně…5 výborně, energy 1 bez energie…5 nabitý, soreness 1 nic…5 hodně
   "exercises": [
-    { "type": "strength", "name", "status": "done"|"partial"|"skipped"|"replaced", "replaced_with"?,
+    { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
+      "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?,
       "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
-                  "rest_s"?, "rest_planned_s"?, "note"? } ],
+                  "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"? } ],
       "notes"? },
-    { "type": "cardio", "name", "status", "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "rest_s"?, "notes"? }
+    { "type": "cardio", "name", "exercise_id"?, "status", "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?,
+      "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "rest_s"?, "notes"? }
   ],
   "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
   "session_rpe": 1–10 | null,
@@ -85,7 +106,12 @@ Kardio = {
 ```
 - `planned` je to, co bylo v plánu, `null` znamená sérii navíc, kterou jsem přidal sám.
 - Cviky jsou v pořadí, v jakém jsem je skutečně odcvičil. V posilovně občas pořadí změním, třeba když je stanoviště obsazené.
-- `status`: `done` hotovo, `partial` jen část sérií, `skipped` vynechal jsem, `replaced` nahradil jsem jiným cvikem (`replaced_with`).
+- `exercise_id` je kód plánovaného cviku z číselníku, `name` jeho název. Chybí jen u cviků z doby před číselníkem.
+- `status`: `done` hotovo, `partial` jen část sérií, `skipped` vynechal jsem, `replaced` nahradil jsem jiným cvikem.
+- Nahrazený cvik: `replaced_with` je název náhrady, `replaced_with_id` její kód z číselníku. Plán náhrady (série × opakování × kg) jsem zadal v posilovně, je v `planned` u každé série.
+- Vynechaný cvik: `skip_reason` je důvod, `skip_note` moje poznámka k němu.
+- Vynechaná série: `"skipped": true` a `skip_reason`, `reps` a `weight_kg` jsou `null`. Série v plánu byla, ale neudělal jsem ji (cvik je pak `partial`). Poznámka k ní je v `note`.
+- Důvody (`skip_reason`): `time` nestíhám, `fatigue` únava, `pain` bolest nebo zranění, `occupied` obsazeno, `equipment` chybí vybavení, `other` jiné (vysvětlení v poznámce).
 - `rest_s` u série je skutečná pauza po ní, v sekundách, až do další série celého tréninku. U poslední série cviku je to tedy pauza před dalším cvikem (přechod). U kardia `rest_s` = pauza po něm. `null` = poslední věc v tréninku.
 - Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.
 - `rest_planned_s` je pauza, kterou určil plán (ze série, jinak z cviku, jinak 90 s), pro srovnání.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { plannedSetSchema } from "./plan";
+import { exerciseCodeSchema, plannedSetSchema } from "./plan";
 
 /**
  * Protocol the app exports after a workout, for the AI trainer.
@@ -10,6 +10,17 @@ export const PROTOCOL_SCHEMA_ID = "atlas.protocol/v1";
 
 const score = z.number().int().min(1).max(5);
 const optionalText = (max: number) => z.string().trim().max(max).optional();
+
+export const SKIP_REASONS = ["occupied", "pain", "fatigue", "time", "equipment", "other"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+
+/** Catalog references and skip reason, added later as optional keys (older protocols still validate). */
+const exerciseRefs = {
+  exercise_id: exerciseCodeSchema.optional(),
+  replaced_with_id: exerciseCodeSchema.optional(),
+  skip_reason: z.enum(SKIP_REASONS).optional(),
+  skip_note: optionalText(300),
+};
 
 export const loggedSetSchema = z
   .object({
@@ -22,6 +33,9 @@ export const loggedSetSchema = z
     rest_s: z.number().int().min(0).max(3600).nullable().optional(),
     rest_planned_s: z.number().int().min(0).max(900).optional(),
     note: optionalText(300),
+    /** Planned set that was not done (reps and weight_kg are null). */
+    skipped: z.literal(true).optional(),
+    skip_reason: z.enum(SKIP_REASONS).optional(),
   })
   .strict();
 
@@ -31,6 +45,7 @@ export const loggedStrengthSchema = z
     name: z.string().trim().min(1).max(120),
     status: z.enum(["done", "partial", "skipped", "replaced"]),
     replaced_with: optionalText(120),
+    ...exerciseRefs,
     sets: z.array(loggedSetSchema).max(30),
     notes: optionalText(500),
   })
@@ -42,6 +57,7 @@ export const loggedCardioSchema = z
     name: z.string().trim().min(1).max(120),
     status: z.enum(["done", "partial", "skipped", "replaced"]),
     replaced_with: optionalText(120),
+    ...exerciseRefs,
     duration_min: z.number().min(0).max(600).nullable(),
     distance_km: z.number().min(0).max(300).nullable().optional(),
     avg_hr: z.number().int().min(30).max(230).nullable().optional(),

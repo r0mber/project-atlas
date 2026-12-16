@@ -3,12 +3,13 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getQueue } from "@/lib/data/planned-workouts";
+import { getCatalog } from "@/lib/data/exercises";
 import { ImportForm } from "./import-form";
 
 export const metadata: Metadata = { title: "Import tréninku" };
 
 export default async function ImportPage() {
-  const queue = await getQueue();
+  const [queue, catalog] = await Promise.all([getQueue(), getCatalog()]);
   const queued = queue.ok ? queue.items.length : 0;
 
   return (
@@ -26,7 +27,12 @@ export default async function ImportPage() {
           {queue.error}
         </p>
       ) : null}
-      <ImportForm queuedCount={queued} />
+      {!catalog.ok ? (
+        <p className="mb-4 rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">
+          {catalog.error}
+        </p>
+      ) : null}
+      <ImportForm queuedCount={queued} catalog={catalog.ok ? catalog.value : null} />
     </>
   );
 }

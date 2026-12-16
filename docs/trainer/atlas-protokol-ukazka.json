@@ -17,6 +17,7 @@
     {
       "type": "strength",
       "name": "Bench press",
+      "exercise_id": "bench-press",
       "status": "done",
       "sets": [
         {"kind": "working", "planned": {"kind": "working", "reps": 8, "weight_kg": 50, "rpe": 8}, "reps": 8, "weight_kg": 50, "rpe": 7.5, "rest_s": 128, "rest_planned_s": 120},
@@ -28,28 +29,32 @@
     {
       "type": "strength",
       "name": "Dřep s velkou činkou",
+      "exercise_id": "drep-velka-cinka",
       "status": "partial",
       "sets": [
         {"kind": "warmup", "planned": {"kind": "warmup", "reps": 10, "weight_kg": 20, "rest_s": 60}, "reps": 10, "weight_kg": 20, "rpe": null, "rest_s": 75, "rest_planned_s": 60},
         {"kind": "warmup", "planned": {"kind": "warmup", "reps": 5, "weight_kg": 40, "rest_s": 90}, "reps": 5, "weight_kg": 40, "rpe": null, "rest_s": 95, "rest_planned_s": 90},
         {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 7}, "reps": 8, "weight_kg": 60, "rpe": 7, "rest_s": 160, "rest_planned_s": 150},
-        {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8}, "reps": 8, "weight_kg": 62.5, "rpe": 8, "rest_s": 210, "rest_planned_s": 150}
-      ],
-      "notes": "Třetí sérii jsem nestihl."
+        {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8}, "reps": 8, "weight_kg": 62.5, "rpe": 8, "rest_s": 210, "rest_planned_s": 150},
+        {"kind": "working", "planned": {"kind": "working", "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8}, "reps": null, "weight_kg": null, "rest_s": null, "skipped": true, "skip_reason": "time"}
+      ]
     },
     {
       "type": "strength",
       "name": "Shyby s gumou",
+      "exercise_id": "shyby-s-gumou",
       "status": "replaced",
-      "replaced_with": "Stahování kladky na hrudník",
+      "replaced_with": "Stahování horní kladky",
+      "replaced_with_id": "stahovani-horni-kladky",
       "sets": [
-        {"kind": "working", "planned": null, "reps": 12, "weight_kg": 45, "rpe": 8, "rest_s": 110, "rest_planned_s": 120},
-        {"kind": "working", "planned": null, "reps": 10, "weight_kg": 45, "rpe": 8.5, "rest_s": 240, "rest_planned_s": 120}
+        {"kind": "working", "planned": {"kind": "working", "reps": 12, "weight_kg": 45}, "reps": 12, "weight_kg": 45, "rpe": 8, "rest_s": 110, "rest_planned_s": 120},
+        {"kind": "working", "planned": {"kind": "working", "reps": 12, "weight_kg": 45}, "reps": 10, "weight_kg": 45, "rpe": 8.5, "rest_s": 240, "rest_planned_s": 120}
       ]
     },
     {
       "type": "strength",
       "name": "Výpady s jednoručkami",
+      "exercise_id": "vypady-jednorucky",
       "status": "done",
       "sets": [
         {"kind": "working", "planned": {"kind": "working", "reps": 10, "weight_kg": 12}, "reps": 10, "weight_kg": 12, "rpe": 7, "rest_s": 20, "rest_planned_s": 0},
@@ -59,6 +64,7 @@
     {
       "type": "strength",
       "name": "Plank",
+      "exercise_id": "plank",
       "status": "done",
       "sets": [
         {"kind": "working", "planned": {"kind": "working", "duration_s": 45, "weight_kg": null}, "reps": null, "duration_s": 45, "weight_kg": null, "rest_s": 60, "rest_planned_s": 60},
@@ -68,9 +74,11 @@
     {
       "type": "cardio",
       "name": "Rotoped",
+      "exercise_id": "rotoped",
       "status": "skipped",
-      "duration_min": null,
-      "notes": "Došel čas."
+      "skip_reason": "time",
+      "skip_note": "Musel jsem dřív odejít.",
+      "duration_min": null
     }
   ],
   "rest_summary": {

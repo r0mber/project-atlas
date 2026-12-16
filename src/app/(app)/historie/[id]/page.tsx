@@ -93,7 +93,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
 }
 
 function Stats({ protocol }: { protocol: Protocol }) {
-  const strengthSets = protocol.exercises.flatMap((ex) => (ex.type === "strength" ? ex.sets : []));
+  const strengthSets = protocol.exercises.flatMap((ex) => (ex.type === "strength" ? ex.sets : [])).filter((s) => !s.skipped);
   const volume = strengthSets.reduce((sum, s) => sum + (s.reps ?? 0) * (s.weight_kg ?? 0), 0);
   const rest = protocol.rest_summary;
 
@@ -161,7 +161,7 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                   {ex.sets.map((set, j) => {
                     const rest = restLabel(set.rest_s, set.rest_planned_s, j === ex.sets.length - 1);
                     return (
-                      <li key={j} className="flex flex-col text-sm">
+                      <li key={j} className={cn("flex flex-col text-sm", set.skipped && "text-muted-foreground")}>
                         <span>
                           <span className="text-muted-foreground">{SET_KIND_LABEL[set.kind]}:</span> {setLabel(set)}
                           {set.planned === null ? <span className="text-muted-foreground"> · navíc</span> : null}
@@ -183,6 +183,9 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                 </ul>
               ) : null}
 
+              {ex.status === "skipped" && ex.skip_note ? (
+                <p className="text-xs text-muted-foreground">{ex.skip_note}</p>
+              ) : null}
               {ex.notes ? <p className="text-xs text-muted-foreground">{ex.notes}</p> : null}
             </li>
           );
