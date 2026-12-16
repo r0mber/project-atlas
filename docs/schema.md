@@ -1,0 +1,133 @@
+# Formát dat: plán a protokol
+
+Atlas a AI trenér (samostatný Claude projekt) si předávají data ve dvou pevných JSON formátech:
+
+| Směr | Formát | Kód |
+|---|---|---|
+| trenér → appka | **plán** `atlas.plan/v1` | `src/lib/schemas/plan.ts` |
+| appka → trenér | **protokol** `atlas.protocol/v1` | `src/lib/schemas/protocol.ts` |
+
+Zod schémata v kódu jsou zdroj pravdy. Při změně uprav i tenhle dokument a `docs/trainer-prompt.md`. Změna, která rozbije starší JSON, = nová verze (`/v2`).
+
+Konvence: názvy klíčů anglicky (snake_case), texty česky. Váha vždy v kg, pauzy v sekundách (`_s`), délka kardia v minutách (`_min`).
+
+## Plán `atlas.plan/v1`
+
+Plán **není týdenní rozvrh**, ale fronta příštích tréninků. Obvykle 1 trénink, max. 10. Appka je zařadí na konec fronty (nebo frontu nahradí) a jede se odshora.
+
+```jsonc
+{
+  "schema": "atlas.plan/v1",        // povinné, přesně tahle hodnota
+  "created_at": "2026-12-16",       // volitelné, YYYY-MM-DD
+  "trainer_note": "…",              // volitelné, vzkaz k celému plánu
+  "workouts": [                     // 1–10 tréninků v pořadí
+    {
+      "title": "Full body A",       // povinné, max 120 znaků
+      "focus": "Dřep, bench",       // volitelné
+      "estimated_min": 60,          // volitelné, odhad délky
+      "warmup": "…",                // volitelné, text
+      "cooldown": "…",              // volitelné, text
+      "coach_notes": "…",           // volitelné, poznámky k tréninku
+      "exercises": [ /* 1–40 cviků, viz níže */ ]
+    }
+  ]
+}
+```
+
+### Silový cvik (`type: "strength"`)
+
+| Klíč | Typ | Pozn. |
+|---|---|---|
+| `type` | `"strength"` | povinné |
+| `name` | text | povinné, česky, ať se dá v historii párovat (pořád stejný název) |
+| `equipment` | text | volitelné (velká činka, jednoručky, stroj…) |
+| `group` | text | volitelné, stejné písmeno = supersérie/okruh (`"A"`) |
+| `rest_s` | číslo | výchozí pauza po sérii v sekundách (0–900) |
+| `per_side` | bool | opakování na každou stranu |
+| `notes` | text | technika, upozornění |
+| `sets` | pole | 1–20 sérií |
+
+Série:
+
+| Klíč | Typ | Pozn. |
+|---|---|---|
+| `kind` | `warmup` \| `working` \| `backoff` \| `drop` \| `amrap` | výchozí `working` |
+| `reps` | celé číslo | cílová opakování (u rozsahu spodní hranice) |
+| `reps_max` | celé číslo | horní hranice rozsahu, např. 8–10 |
+| `duration_s` | celé číslo | místo opakování u výdrží (plank) |
+| `weight_kg` | číslo \| `null` | `null` = vlastní váha |
+| `rpe` | 1–10 | cílová náročnost |
+| `rest_s` | celé číslo | přebije `rest_s` cviku |
+| `note` | text | |
+
+Každá série musí mít `reps` nebo `duration_s`.
+
+### Kardio (`type: "cardio"`)
+
+| Klíč | Typ | Pozn. |
+|---|---|---|
+| `type` | `"cardio"` | povinné |
+| `name` | text | povinné |
+| `duration_min` | číslo | povinné |
+| `distance_km` | číslo | volitelné |
+| `intensity` | text | např. „zóna 2“, „sklon 10 %“ |
+| `target_hr` | `{ "min": 120, "max": 140 }` | volitelné, tep |
+| `notes` | text | |
+
+Neznámé klíče appka odmítne (překlep se tak hned ukáže). Appka snese i JSON zabalený v bloku ```` ```json ````.
+
+Ukázka: [`public/samples/plan-ukazka.json`](../public/samples/plan-ukazka.json).
+
+## Protokol `atlas.protocol/v1`
+
+Vznikne po tréninku (export přijde v samostatné funkci). Popisuje, co se skutečně odcvičilo.
+
+```jsonc
+{
+  "schema": "atlas.protocol/v1",
+  "workout_title": "Full body A",
+  "date": "2026-12-18",
+  "started_at": "2026-12-18T17:05:00+01:00",
+  "finished_at": "2026-12-18T18:07:00+01:00",
+  "duration_min": 62,
+  "days_since_last": 3,                  // null = první trénink
+  "checkin": {                           // před tréninkem, 1–5
+    "sleep": 4,                          // 1 špatně … 5 výborně
+    "energy": 3,                         // 1 bez energie … 5 nabitý
+    "soreness": 2,                       // 1 nic … 5 hodně
+    "pain": "trochu levé rameno",        // volitelné
+    "note": "…"                          // volitelné
+  },
+  "exercises": [
+    {
+      "type": "strength",
+      "name": "Bench press",
+      "status": "done",                  // done | partial | skipped | replaced
+      "replaced_with": "…",              // jen u replaced
+      "sets": [
+        {
+          "kind": "working",
+          "planned": { "reps": 8, "weight_kg": 50, "rpe": 8 },  // co bylo v plánu, null = série navíc
+          "reps": 8,
+          "weight_kg": 52.5,
+          "rpe": 8.5,
+          "rest_s": 135,                 // skutečná pauza před další sérií
+          "note": "…"
+        }
+      ],
+      "notes": "…"
+    },
+    {
+      "type": "cardio",
+      "name": "Rotoped",
+      "status": "done",
+      "duration_min": 12,
+      "distance_km": 5.1,
+      "avg_hr": 132,
+      "max_hr": 148
+    }
+  ],
+  "session_rpe": 7,                      // celková náročnost tréninku
+  "notes": "Celkově dobré, na konci únava."
+}
+```
