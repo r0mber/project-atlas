@@ -21,6 +21,9 @@
   --accent-foreground: #f2f3f5;
   --info: #7cc4ff; /* second accent: cardio */
   --warning: #f59e7b; /* worse than before (summary) */
+  --tier-bronze: #c7895a; /* badge tiers */
+  --tier-silver: #c9cdd3;
+  --tier-gold: #e9c46a;
   --success: #7ee0a1; /* improvement vs. before */
   --destructive: #ff6b5e;
   --border: #262a2f;
@@ -52,6 +55,9 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-info: var(--info);
   --color-warning: var(--warning);
+  --color-tier-bronze: var(--tier-bronze);
+  --color-tier-silver: var(--tier-silver);
+  --color-tier-gold: var(--tier-gold);
   --color-success: var(--success);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
@@ -87,5 +93,24 @@
   body {
     @apply bg-background text-foreground antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Game (docs/features/19-gamifikace.md): short, subtle, off under prefers-reduced-motion (motion-safe:). */
+@keyframes xp-fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes badge-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.2;
+  }
+}
+@keyframes challenge-rise {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
   }
 }

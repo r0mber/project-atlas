@@ -26,6 +26,9 @@ import { DeleteWorkout } from "./delete-button";
 import { EditTimes } from "./edit-times";
 import { ExportPanel } from "./export-panel";
 import { SummaryView } from "./summary-view";
+import { getGame } from "@/lib/data/game";
+import { protocolGame } from "@/lib/game/engine";
+import { XpCard } from "@/components/game/xp-card";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
 
@@ -42,13 +45,17 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const [days, history, past, catalog, review] = await Promise.all([
+  const [days, history, past, catalog, review, game] = await Promise.all([
     getDaysSinceLast(session),
     getProgressSets(),
     getPastSessions(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
+    getGame(),
   ]);
+  const state = game.ok ? game.value : null;
+  const sessionGame = state?.settings.enabled ? state.sessions.get(session.id) : undefined;
+  const latest = state ? [...state.sessions.values()].at(-1)?.sessionId === session.id : false;
   // Records against the workouts before this one; left out when history can't be read.
   let records: ReturnType<typeof sessionRecords> | undefined;
   if (history.ok && catalog.ok) {
@@ -57,7 +64,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
     for (const s of history.value) if (Date.parse(s.startedAt) < before) addToBook(book, s.key, s);
     records = sessionRecords(session.exercises, session.sets, book, catalog.value);
   }
-  const protocol = buildProtocol(session, days.ok ? days.value : null, records);
+  const protocol = buildProtocol(session, days.ok ? days.value : null, records, protocolGame(state, session.id));
   const rest = protocol.rest_summary?.between_sets_avg_s;
   const summary =
     history.ok && past.ok && catalog.ok
@@ -100,6 +107,9 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
             Trénink uložený. Dobrá práce! Teď ho pošli trenérovi.
           </p>
         ) : null}
+
+        {sessionGame ? <XpCard game={sessionGame} latest={latest} /> : null}
+        {!game.ok ? <ErrorBox text={game.error} /> : null}
 
         {summary ? (
           <SummaryView summary={summary} />

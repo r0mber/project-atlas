@@ -18,6 +18,19 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 export const SET_ISSUES = ["incomplete", "spotted", "form"] as const;
 export type SetIssue = (typeof SET_ISSUES)[number];
 
+/** Coach's challenge on an exercise and how it went (see docs/trainer/atlas-format.md). */
+export const challengeResultSchema = z
+  .object({
+    id: z.string().max(80),
+    title: z.string().max(80),
+    xp: z.number().int().min(0).max(100),
+    result: z.enum(["completed", "failed", "void", "not_reached"]),
+    value: z.record(z.string(), z.unknown()).optional(),
+    revealed_at: z.iso.datetime({ offset: true }).nullable(),
+    xp_awarded: z.number().int().min(0).max(100),
+  })
+  .strict();
+
 /** Catalog references and skip reason, added later as optional keys (older protocols still validate). */
 const exerciseRefs = {
   exercise_id: exerciseCodeSchema.optional(),
@@ -30,6 +43,7 @@ const exerciseRefs = {
   added: z.literal(true).optional(),
   /** Superset letter as really done (joined / split in the gym, or as planned). */
   superset: z.string().regex(/^[A-Z]$/).optional(),
+  challenge: challengeResultSchema.optional(),
 };
 
 export const loggedSetSchema = z
@@ -112,6 +126,18 @@ export const protocolSchema = z
       .optional(),
     session_rpe: z.number().min(1).max(10).nullable(),
     notes: optionalText(2000),
+    /** Game summary of this workout (XP, level, new badges); only informative, never a reason to change the plan. */
+    game: z
+      .object({
+        xp: z.number().int().min(0),
+        level: z.number().int().min(1),
+        title: z.string(),
+        total_xp: z.number().int().min(0),
+        streak_weeks: z.number().int().min(0),
+        badges: z.array(z.object({ code: z.string(), name: z.string() }).strict()),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

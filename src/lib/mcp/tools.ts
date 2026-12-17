@@ -23,6 +23,9 @@ import { exerciseMode, exerciseOverviews, personalRecords, sessionPoints, type P
 import { weeklySets } from "@/lib/progress/weekly";
 import { buildProtocol } from "@/lib/workout/protocol";
 import { sessionRecords } from "@/lib/workout/records";
+import { describeGameError, getBadges, getGame } from "@/lib/data/game";
+import { BADGES_SCHEMA_ID, parseBadgeCatalog } from "@/lib/game/badges";
+import { protocolGame, type GameState } from "@/lib/game/engine";
 
 /**
  * Tools for the AI coach (a Claude project connected as a custom connector).
@@ -100,20 +103,27 @@ function lastByGroup(sets: ProgressSet[], groupOf: (code: string) => MuscleGroup
     .map(([group, d]) => ({ group, label: MUSCLE_GROUPS[group], last_date: d, days_ago: daysBetween(d, today) }));
 }
 
-async function protocolOf(id: string) {
+/** The game state for protocols; null when the game tables are missing (protocols still work). */
+async function gameOrNull(): Promise<GameState | null> {
+  const game = await getGame();
+  return game.ok ? game.value : null;
+}
+
+async function protocolOf(id: string, game?: Promise<GameState | null>) {
   const session = unwrap(await getSession(id));
   if (!session || session.status !== "done") return null;
-  const [days, book, catalog, review] = await Promise.all([
+  const [days, book, catalog, review, state] = await Promise.all([
     getDaysSinceLast(session),
     getRecordBook(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
+    game ?? gameOrNull(),
   ]);
   const records =
     book.ok && catalog.ok ? sessionRecords(session.exercises, session.sets, book.value, catalog.value) : undefined;
   return {
     workout_id: session.id,
-    ...buildProtocol(session, days.ok ? days.value : null, records),
+    ...buildProtocol(session, days.ok ? days.value : null, records, protocolGame(state, session.id)),
     coach_review: review?.text ?? null,
   };
 }
@@ -245,7 +255,8 @@ export function registerCoachTools(server: McpServer) {
         const ids = (await finishedIn({ from, to }, from || to ? 20 : 1)).map((w) => w.id);
         if (!ids.length) return fail("No finished workout in this range.");
         const protocols = [];
-        for (const id of ids) protocols.push(await protocolOf(id));
+        const game = gameOrNull();
+        for (const id of ids) protocols.push(await protocolOf(id, game));
         return json(from || to ? protocols.filter(Boolean) : protocols[0]);
       }),
   );
@@ -577,6 +588,102 @@ export function registerCoachTools(server: McpServer) {
         if (error) return fail(noteError(error, describeCatalogError));
         if (!data?.length) return fail(`No exercise with exercise_id ${exercise_id}.`);
         return json({ saved: { exercise_id: data[0].code, name: data[0].name, note: note || null } });
+      }),
+  );
+  server.registerTool(
+    "get_badges",
+    {
+      title: "Odznaky",
+      description:
+        "The badge catalog (atlas.badges/v1, see atlas-format.md) with the athlete's status: for each badge " +
+        "earned (date) or progress towards it. Includes inactive badges (active: false). For reading only; " +
+        "badges never influence the training plan.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(async () => {
+        const [all, game] = await Promise.all([getBadges(true), getGame()]);
+        const status = new Map(game.ok ? game.value.badges.map((b) => [b.badge.code, b]) : []);
+        return json({
+          schema: BADGES_SCHEMA_ID,
+          badges: unwrap(all).map((b) => {
+            const st = status.get(b.code);
+            return {
+              code: b.code,
+              name: b.name,
+              description: b.description,
+              icon: b.icon,
+              tier: b.tier,
+              xp: b.xp,
+              hidden: b.hidden,
+              active: b.active,
+              rule: b.rule,
+              created_by: b.createdBy,
+              earned_at: st?.earnedAt ?? null,
+              progress: st?.progress ?? null,
+            };
+          }),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "upsert_badges",
+    {
+      title: "Uložit odznaky",
+      description:
+        "Adds new badges or updates existing ones by code. Input is an atlas.badges/v1 catalog " +
+        "({schema, badges:[...]}), rule types as in atlas-format.md. Badges not in the input stay as they are; " +
+        "nothing is deleted: to retire a badge send it with active: false. Ask the athlete before writing. " +
+        "Returns which badges were added, updated and which are newly earned from past workouts.",
+      inputSchema: z.object({
+        catalog: z
+          .object({ schema: z.string(), badges: z.array(z.unknown()) })
+          .describe("atlas.badges/v1 catalog with the badges to add or change."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ catalog }) =>
+      run(async () => {
+        const parsed = parseBadgeCatalog(catalog);
+        if (!parsed.ok) return fail(`Invalid badge catalog:\n- ${parsed.errors.join("\n- ")}`);
+        const before = await getGame();
+        const earnedBefore = new Set(
+          before.ok ? before.value.badges.filter((b) => b.earnedAt).map((b) => b.badge.code) : [],
+        );
+        const existing = new Set(unwrap(await getBadges(true)).map((b) => b.code));
+        const { supabase, user } = await db();
+        const now = new Date().toISOString();
+        const { error } = await supabase.from("badges").upsert(
+          parsed.badges.map((b) => ({
+            user_id: user.id,
+            code: b.code,
+            name: b.name,
+            description: b.description,
+            icon: b.icon,
+            tier: b.tier,
+            xp: b.xp,
+            hidden: b.hidden,
+            active: b.active,
+            rule: b.rule,
+            created_by: "coach",
+            updated_at: now,
+          })),
+          { onConflict: "user_id,code" },
+        );
+        if (error) return fail(describeGameError(error));
+        const after = await getGame();
+        const newlyEarned = after.ok
+          ? after.value.badges
+              .filter((b) => b.earnedAt && !earnedBefore.has(b.badge.code))
+              .map((b) => ({ code: b.badge.code, name: b.badge.name, earned_at: b.earnedAt }))
+          : [];
+        return json({
+          added: parsed.badges.filter((b) => !existing.has(b.code)).map((b) => b.code),
+          updated: parsed.badges.filter((b) => existing.has(b.code)).map((b) => b.code),
+          newly_earned: newlyEarned,
+        });
       }),
   );
 }

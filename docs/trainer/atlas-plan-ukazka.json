@@ -19,12 +19,48 @@
           "rest_s": 150,
           "notes": "Poznámka k technice.",
           "sets": [
-            { "kind": "warmup", "reps": 10, "weight_kg": 20, "rest_s": 60 },
-            { "kind": "warmup", "reps": 5, "weight_kg": 40, "rest_s": 90 },
-            { "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 7 },
-            { "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8 },
-            { "reps": 6, "reps_max": 8, "weight_kg": 60, "rpe": 8 }
-          ]
+            {
+              "kind": "warmup",
+              "reps": 10,
+              "weight_kg": 20,
+              "rest_s": 60
+            },
+            {
+              "kind": "warmup",
+              "reps": 5,
+              "weight_kg": 40,
+              "rest_s": 90
+            },
+            {
+              "reps": 6,
+              "reps_max": 8,
+              "weight_kg": 60,
+              "rpe": 7
+            },
+            {
+              "reps": 6,
+              "reps_max": 8,
+              "weight_kg": 60,
+              "rpe": 8
+            },
+            {
+              "reps": 6,
+              "reps_max": 8,
+              "weight_kg": 60,
+              "rpe": 8
+            }
+          ],
+          "challenge": {
+            "id": "ukazka-ciste-serie",
+            "title": "Čisté série",
+            "text": "Všechny pracovní série odjeď čistě, bez problému v sérii. Váhu ani opakování neměň.",
+            "reveal": "start",
+            "goal": {
+              "type": "all_sets",
+              "no_issues": true
+            },
+            "xp": 40
+          }
         },
         {
           "type": "strength",
@@ -33,9 +69,22 @@
           "equipment": "velká činka",
           "rest_s": 120,
           "sets": [
-            { "reps": 8, "weight_kg": 50, "rpe": 8 },
-            { "reps": 8, "weight_kg": 50, "rpe": 8 },
-            { "kind": "backoff", "reps": 12, "weight_kg": 40, "rpe": 8 }
+            {
+              "reps": 8,
+              "weight_kg": 50,
+              "rpe": 8
+            },
+            {
+              "reps": 8,
+              "weight_kg": 50,
+              "rpe": 8
+            },
+            {
+              "kind": "backoff",
+              "reps": 12,
+              "weight_kg": 40,
+              "rpe": 8
+            }
           ]
         },
         {
@@ -45,8 +94,17 @@
           "equipment": "hrazda + guma",
           "rest_s": 120,
           "sets": [
-            { "kind": "amrap", "reps": 5, "weight_kg": null, "note": "Kolik to půjde technicky čistě." },
-            { "kind": "amrap", "reps": 5, "weight_kg": null }
+            {
+              "kind": "amrap",
+              "reps": 5,
+              "weight_kg": null,
+              "note": "Kolik to půjde technicky čistě."
+            },
+            {
+              "kind": "amrap",
+              "reps": 5,
+              "weight_kg": null
+            }
           ]
         },
         {
@@ -58,8 +116,14 @@
           "per_side": true,
           "rest_s": 0,
           "sets": [
-            { "reps": 10, "weight_kg": 12 },
-            { "reps": 10, "weight_kg": 12 }
+            {
+              "reps": 10,
+              "weight_kg": 12
+            },
+            {
+              "reps": 10,
+              "weight_kg": 12
+            }
           ]
         },
         {
@@ -69,8 +133,14 @@
           "group": "A",
           "rest_s": 60,
           "sets": [
-            { "duration_s": 45, "weight_kg": null },
-            { "duration_s": 45, "weight_kg": null }
+            {
+              "duration_s": 45,
+              "weight_kg": null
+            },
+            {
+              "duration_s": 45,
+              "weight_kg": null
+            }
           ]
         },
         {
@@ -80,7 +150,10 @@
           "duration_min": 10,
           "distance_km": 5,
           "intensity": "zóna 2, dá se mluvit",
-          "target_hr": { "min": 120, "max": 140 },
+          "target_hr": {
+            "min": 120,
+            "max": 140
+          },
           "notes": "Poznámka ke kardiu."
         }
       ]
@@ -103,8 +176,14 @@
           "per_side": true,
           "rest_s": 45,
           "sets": [
-            { "reps": 10, "weight_kg": null },
-            { "reps": 10, "weight_kg": null }
+            {
+              "reps": 10,
+              "weight_kg": null
+            },
+            {
+              "reps": 10,
+              "weight_kg": null
+            }
           ]
         }
       ]

@@ -1,4 +1,4 @@
-import type { PlannedExercise, PlannedSet, PlannedWorkout } from "@/lib/schemas/plan";
+import type { Challenge, PlannedExercise, PlannedSet, PlannedWorkout } from "@/lib/schemas/plan";
 import type { SetIssue, SkipReason } from "@/lib/schemas/protocol";
 
 /** Shared between server (data layer) and client (workout mode UI). */
@@ -54,6 +54,12 @@ export type SessionExercise = {
   pain: string | null;
   notes: string | null;
   cardio: CardioResult;
+  /** Coach's challenge on this exercise (from the trainer's plan; never on added exercises). */
+  challenge: Challenge | null;
+  /** When the challenge was shown in workout mode. */
+  challengeRevealedAt: string | null;
+  /** Answer to a "manual" challenge: true = done, false = not done, null = not answered. */
+  challengeManual: boolean | null;
 };
 
 export type SessionSet = {

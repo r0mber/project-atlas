@@ -18,6 +18,7 @@ import {
   Trophy,
   Undo2,
   X,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,8 @@ import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
 import { lastTimeSummary, sessionExerciseKey, type Averages, type LastTimes } from "@/lib/workout/last-time";
 import { RECORD_LABEL, sessionRecords, type RecordBook, type RecordKind } from "@/lib/workout/records";
 import { PainSheet } from "./pain-sheet";
+import { ChallengeCard } from "./challenge-card";
+import { challengeDue, evaluateChallenge } from "@/lib/game/challenges";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
 type SheetName = "order" | "replace" | "add" | "finish" | "skip" | "skipSet" | "pain";
@@ -98,6 +101,9 @@ export function WorkoutRunner({
   const [restored, setRestored] = useState(false);
   // New personal record, shown right after the set.
   const [record, setRecord] = useState<{ setId: string; text: string } | null>(null);
+  // Challenge card opened again from the chip (exercise id); a due, unseen challenge opens by itself.
+  const [challengeOpen, setChallengeOpen] = useState<string | null>(null);
+  const [challengeToast, setChallengeToast] = useState<{ title: string; xp: number } | null>(null);
   // Plan of the exercise expanded or collapsed (then a progress bar shows the sets). Remembered for all workouts.
   const [planOpen, setPlanOpen] = useState(true);
 
@@ -110,6 +116,12 @@ export function WorkoutRunner({
     const timer = setTimeout(() => setRecord(null), 8000);
     return () => clearTimeout(timer);
   }, [record]);
+
+  useEffect(() => {
+    if (!challengeToast) return;
+    const timer = setTimeout(() => setChallengeToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [challengeToast]);
 
   const now = useNow(true);
   useWakeLock();
@@ -188,6 +200,11 @@ export function WorkoutRunner({
   const upcomingId = pickNextExercise(exercises, sets, current.id);
   const upcoming = upcomingId && upcomingId !== current.id ? exercises.find((e) => e.id === upcomingId) : undefined;
   const position = exercises.findIndex((e) => e.id === current.id) + 1;
+  const challenge = current.challenge && !current.replacedWith ? current.challenge : null;
+  const challengeDueNow = challenge ? challengeDue(current, sets) : false;
+  const showChallenge =
+    !!challenge && challengeDueNow && (challengeOpen === current.id || !current.challengeRevealedAt);
+  const challengeResult = challenge ? (evaluateChallenge(current, sets, { final: false })?.result ?? null) : null;
 
   // --- Actions ----------------------------------------------------------------
   function togglePlan() {
@@ -198,6 +215,23 @@ export function WorkoutRunner({
     } catch {
       // Not important.
     }
+  }
+
+  /** Challenge card closed (or answered): it counts as seen. */
+  function closeChallenge(manual?: boolean) {
+    setChallengeOpen(null);
+    const patch: ExercisePatch = {};
+    const local: Partial<SessionExercise> = {};
+    if (!current.challengeRevealedAt) {
+      patch.challengeRevealed = true;
+      local.challengeRevealedAt = new Date().toISOString();
+    }
+    if (manual !== undefined) {
+      patch.challengeManual = manual;
+      local.challengeManual = manual;
+      if (manual) navigator.vibrate?.([30, 60, 30]);
+    }
+    if (Object.keys(patch).length) patchExercise(current, patch, local, "challenge");
   }
 
   function goTo(id: string) {
@@ -238,6 +272,16 @@ export function WorkoutRunner({
       });
     }
     persist(`set:${set.id}`, `série (${displayName(current)})`, () => saveSet({ ...set, sessionId: session.id }));
+
+    // A challenge met by this set: short toast (rest limits are only judged after the workout).
+    if (current.challenge && current.challenge.goal.type !== "rest_max_s" && current.challenge.goal.type !== "manual") {
+      const before = evaluateChallenge(current, sets, { final: false })?.result;
+      const after = evaluateChallenge(current, nextSets, { final: false })?.result;
+      if (after === "completed" && before !== "completed") {
+        navigator.vibrate?.([30, 60, 30]);
+        setChallengeToast({ title: current.challenge.title, xp: current.challenge.xp });
+      }
+    }
 
     const nextId = pickNextExercise(exercises, nextSets, current.id);
     const restS = restAfter(current, plannedIndex);
@@ -393,6 +437,9 @@ export function WorkoutRunner({
       pain: null,
       notes: null,
       cardio: { durationMin: null, distanceKm: null, avgHr: null, maxHr: null, doneAt: null },
+      challenge: null,
+      challengeRevealedAt: null,
+      challengeManual: null,
     };
     setExercises((prev) => [...prev, added]);
     persist(`add:${added.id}`, `přidaný cvik (${exercise.name})`, () =>
@@ -507,6 +554,27 @@ export function WorkoutRunner({
         </div>
       ) : null}
 
+      {challengeToast ? (
+        <div role="status" className="flex items-center gap-3 rounded-2xl bg-brand-gradient p-[1.5px]">
+          <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] bg-card py-2 pr-1 pl-4">
+            <Zap className="size-6 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-heading font-bold">Výzva splněna! +{challengeToast.xp} XP</span>
+              <span className="text-sm text-muted-foreground">{challengeToast.title}</span>
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full"
+              onClick={() => setChallengeToast(null)}
+              aria-label="Zavřít"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Exercise chips: jump to any exercise */}
       <nav ref={chipsRef} aria-label="Cviky" className="relative -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         <Button
@@ -540,6 +608,17 @@ export function WorkoutRunner({
         })}
       </nav>
 
+      {showChallenge && challenge ? (
+        <ChallengeCard
+          key={current.id}
+          challenge={challenge}
+          result={challengeResult}
+          manual={current.challengeManual}
+          onClose={() => closeChallenge()}
+          onManual={(done) => closeChallenge(done)}
+        />
+      ) : null}
+
       {/* Current exercise + input: swipe left / right for the next / previous exercise */}
       <div className="flex flex-col gap-4" {...swipe}>
       {/* Current exercise */}
@@ -558,6 +637,17 @@ export function WorkoutRunner({
           </h1>
           <ExerciseMeta exercise={current} />
           <CoachNote exercise={current} catalog={catalog} />
+          {challenge && challengeDueNow && !showChallenge ? (
+            <button
+              type="button"
+              onClick={() => setChallengeOpen(current.id)}
+              className="mt-1 flex min-h-11 items-center gap-2 self-start rounded-full border border-primary/50 px-3.5 text-sm font-medium"
+            >
+              <Zap className="size-4 text-primary" aria-hidden="true" />
+              Výzva: {challenge.title}
+              {challengeResult === "completed" ? <Check className="size-4 text-primary" aria-label="splněno" /> : null}
+            </button>
+          ) : null}
         </div>
 
         {lastTimes ? (

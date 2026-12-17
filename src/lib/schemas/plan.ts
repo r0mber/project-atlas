@@ -39,6 +39,62 @@ export const plannedSetSchema = z
     message: "„reps_max“ musí být větší nebo rovno „reps“.",
   });
 
+/**
+ * Optional challenge from the coach on one exercise: a small bonus inside the agreed plan
+ * (never changes exercises, sets, weights or volume). Shown in workout mode when the athlete
+ * reaches the exercise ("start") or after the n-th work set.
+ */
+export const challengeGoalSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("set_reps"),
+      set: z.union([z.number().int().min(1).max(20), z.literal("last")]),
+      reps_gte: z.number().int().min(1).max(100),
+      weight_kg_gte: z.number().min(0).max(500).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("all_sets"),
+      reps_gte: z.number().int().min(1).max(100).optional(),
+      weight_kg_gte: z.number().min(0).max(500).optional(),
+      no_issues: z.boolean().optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal("total_reps"), gte: z.number().int().min(1).max(1000) }).strict(),
+  z.object({ type: z.literal("hold_s"), gte: z.number().int().min(1).max(3600) }).strict(),
+  z.object({ type: z.literal("rest_max_s"), lte: z.number().int().min(10).max(900) }).strict(),
+  z.object({ type: z.literal("rpe_max"), lte: z.number().min(1).max(10) }).strict(),
+  z
+    .object({
+      type: z.literal("rpe_reps"),
+      reps_gte: z.number().int().min(1).max(100),
+      rpe_lte: z.number().min(1).max(10),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("cardio"),
+      duration_min_gte: z.number().min(1).max(600).optional(),
+      distance_km_gte: z.number().min(0).max(300).optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal("manual") }).strict(),
+]);
+
+export const challengeSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    title: text(80),
+    text: text(400),
+    reveal: z
+      .union([z.literal("start"), z.object({ after_set: z.number().int().min(1).max(20) }).strict()])
+      .default("start"),
+    goal: challengeGoalSchema,
+    xp: z.number().int().min(20).max(100),
+  })
+  .strict();
+
 export const strengthExerciseSchema = z
   .object({
     type: z.literal("strength"),
@@ -51,6 +107,7 @@ export const strengthExerciseSchema = z
     per_side: z.boolean().optional(),
     notes: optionalText(500),
     sets: z.array(plannedSetSchema).min(1).max(20),
+    challenge: challengeSchema.optional(),
   })
   .strict();
 
@@ -68,6 +125,7 @@ export const cardioExerciseSchema = z
       .refine((hr) => hr.max >= hr.min, { message: "„max“ musí být větší nebo rovno „min“." })
       .optional(),
     notes: optionalText(500),
+    challenge: challengeSchema.optional(),
   })
   .strict();
 
@@ -86,7 +144,10 @@ export const plannedWorkoutSchema = z
     coach_notes: optionalText(2000),
     exercises: z.array(plannedExerciseSchema).min(1).max(40),
   })
-  .strict();
+  .strict()
+  .refine((w) => w.exercises.filter((e) => e.challenge).length <= 2, {
+    message: "Nejvýš 2 výzvy („challenge“) na trénink.",
+  });
 
 /** An exercise the trainer wants that is not in the catalog yet; the import adds it. */
 export const newExerciseSchema = z
@@ -115,6 +176,8 @@ export type CardioExercise = z.infer<typeof cardioExerciseSchema>;
 export type PlannedExercise = z.infer<typeof plannedExerciseSchema>;
 export type PlannedWorkout = z.infer<typeof plannedWorkoutSchema>;
 export type Plan = z.infer<typeof planSchema>;
+export type Challenge = z.infer<typeof challengeSchema>;
+export type ChallengeGoal = z.infer<typeof challengeGoalSchema>;
 export type NewExercise = z.infer<typeof newExerciseSchema>;
 
 export type ParseResult = { ok: true; plan: Plan } | { ok: false; errors: string[] };

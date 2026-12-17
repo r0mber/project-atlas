@@ -13,6 +13,8 @@ import { daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
 import { fmtNum, fmtTopSet, progressHref } from "@/lib/progress/stats";
 import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
+import { getGame } from "@/lib/data/game";
+import { GameStrip, NeglectedLine } from "@/components/game/game-strip";
 
 function todayLabel() {
   const text = new Intl.DateTimeFormat("cs-CZ", {
@@ -27,14 +29,16 @@ function todayLabel() {
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Render per request so the date is always today.
   await connection();
-  const [queue, active, finished, sets, catalog, params] = await Promise.all([
+  const [queue, active, finished, sets, catalog, params, gameRes] = await Promise.all([
     getQueue(),
     getActiveSession(),
     getFinishedSessions(400),
     getProgressSets(),
     getCatalog(),
     searchParams,
+    getGame(),
   ]);
+  const game = gameRes.ok && gameRes.value.settings.enabled ? gameRes.value : null;
   const [next, ...rest] = queue.ok ? queue.items : [];
   const running = active.ok ? active.value : null;
   const dbError = !queue.ok ? queue.error : !active.ok ? active.error : null;
@@ -84,6 +88,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </p>
         ) : null}
 
+        {game ? <GameStrip game={game} /> : null}
+        {!gameRes.ok ? (
+          <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">{gameRes.error}</p>
+        ) : null}
+
         {running ? (
           <RunningWorkout title={running.title} />
         ) : next ? (
@@ -96,6 +105,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <>
             <StatTiles stats={stats} />
             <MuscleGroups stats={stats} />
+            {game ? <NeglectedLine game={game} /> : null}
             <Highlight stats={stats} />
           </>
         ) : null}
