@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { CircleCheck, Download, Play, Timer, X } from "lucide-react";
+import { ChevronRight, CircleCheck, Download, Play, Timer, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/page-header";
 import { getQueue, type QueuedWorkout } from "@/lib/data/planned-workouts";
-import { getActiveSession, getSessionStats, type SessionStats } from "@/lib/data/workout-sessions";
+import { getActiveSession, getFinishedSessions, type FinishedSession } from "@/lib/data/workout-sessions";
+import { getCatalog } from "@/lib/data/exercises";
+import { getProgressSets } from "@/lib/data/progress";
 import { countLabel, summarizeExercise } from "@/lib/format-plan";
+import { dashboardStats, type DashboardStats } from "@/lib/progress/dashboard";
+import { daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
+import { fmtNum, fmtTopSet, progressHref } from "@/lib/progress/stats";
 import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
 
@@ -22,32 +26,49 @@ function todayLabel() {
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Render per request so the date is always today.
   await connection();
-  const [queue, active, stats, params] = await Promise.all([
+  const [queue, active, finished, sets, catalog, params] = await Promise.all([
     getQueue(),
     getActiveSession(),
-    getSessionStats(),
+    getFinishedSessions(400),
+    getProgressSets(),
+    getCatalog(),
     searchParams,
   ]);
   const [next, ...rest] = queue.ok ? queue.items : [];
   const running = active.ok ? active.value : null;
   const dbError = !queue.ok ? queue.error : !active.ok ? active.error : null;
+  const today = todayKey();
+  const sessions = finished.ok ? finished.value : [];
+  const last = sessions[0] ?? null;
+  const groupOf = new Map(catalog.ok ? catalog.value.map((e) => [e.code, e.muscleGroup]) : []);
+  const stats =
+    sets.ok && finished.ok
+      ? dashboardStats(
+          sets.value,
+          sessions.map((s) => pragueDay(s.startedAt)),
+          (code) => groupOf.get(code),
+          today,
+        )
+      : null;
 
   return (
     <>
-      <PageHeader
-        eyebrow={todayLabel()}
-        title="Atlas"
-        action={
-          <Button asChild variant="secondary" className="h-11 rounded-full px-4 font-semibold">
-            <Link href="/import">
-              <Download aria-hidden="true" />
-              Import
-            </Link>
-          </Button>
-        }
-      />
+      <header className="mb-5 flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[13px] text-muted-foreground">{todayLabel()}</span>
+          <h1 className="font-heading text-[32px] leading-none font-bold tracking-tight text-brand-gradient md:text-4xl">
+            Atlas
+          </h1>
+        </div>
+        <Button asChild variant="secondary" className="h-11 rounded-full px-4 font-semibold">
+          <Link href="/import">
+            <Download aria-hidden="true" />
+            Import
+          </Link>
+        </Button>
+      </header>
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         {dbError ? (
           <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">
             {dbError}
@@ -64,14 +85,23 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         {running ? (
           <RunningWorkout title={running.title} />
         ) : next ? (
-          <NextWorkout item={next} canStart={active.ok} />
+          <NextWorkout item={next} canStart={active.ok} queued={rest.length} lastDay={last ? pragueDay(last.startedAt) : null} today={today} />
         ) : (
           <EmptyNext />
         )}
 
-        <section className="flex flex-col gap-2.5">
-          <h2 className="text-[13px] font-semibold text-muted-foreground">Ve frontě</h2>
-          {rest.length ? (
+        {stats && sessions.length ? (
+          <>
+            <StatTiles stats={stats} />
+            <MuscleGroups stats={stats} />
+            <Highlight stats={stats} />
+          </>
+        ) : null}
+        {last ? <LastWorkout session={last} sets={sets.ok ? sets.value.filter((s) => s.sessionId === last.id && s.kind !== "warmup").length : null} today={today} /> : null}
+
+        {rest.length ? (
+          <section id="fronta" className="flex scroll-mt-4 flex-col gap-2.5">
+            <h2 className="text-[13px] font-semibold text-muted-foreground">Ve frontě</h2>
             <ul className="flex flex-col gap-2">
               {rest.map((item) => (
                 <li key={item.id} className="flex items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-4">
@@ -83,14 +113,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="rounded-2xl bg-card px-4 py-3.5 text-sm text-muted-foreground">
-              {next ? "Další tréninky ve frontě nejsou." : "Fronta je prázdná."}
-            </p>
-          )}
-        </section>
-
-        <StatsRow stats={stats.ok ? stats.value : null} />
+          </section>
+        ) : null}
       </div>
     </>
   );
@@ -114,49 +138,82 @@ function RunningWorkout({ title }: { title: string }) {
   );
 }
 
-function NextWorkout({ item, canStart }: { item: QueuedWorkout; canStart: boolean }) {
+function NextWorkout({
+  item,
+  canStart,
+  queued,
+  lastDay,
+  today,
+}: {
+  item: QueuedWorkout;
+  canStart: boolean;
+  queued: number;
+  lastDay: string | null;
+  today: string;
+}) {
   const { workout } = item;
+  const shown = workout.exercises.slice(0, 4);
+  const more = workout.exercises.length - shown.length;
+  const since = lastDay ? daysBetween(lastDay, today) : null;
   return (
-    <section className="flex flex-col gap-3.5 rounded-[20px] border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-widest text-primary">Další trénink</span>
-          <h2 className="font-heading text-[30px] leading-tight font-bold">{workout.title}</h2>
-          <span className="text-sm text-muted-foreground">
-            {[workout.focus, countLabel(workout)].filter(Boolean).join(" · ")}
-          </span>
+    <section className="overflow-hidden rounded-[24px] border border-border bg-card">
+      <div className="h-1 bg-brand-gradient" aria-hidden="true" />
+      <div className="flex flex-col gap-3.5 p-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold uppercase tracking-widest text-primary">Další na řadě</span>
+            <h2 className="font-heading text-[26px] leading-tight font-bold">{workout.title}</h2>
+            <span className="text-sm text-muted-foreground">
+              {[workout.focus, countLabel(workout), since !== null ? `minule ${daysAgo(since)}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          <RemoveButton id={item.id} title={workout.title} />
         </div>
-        <RemoveButton id={item.id} title={workout.title} />
-      </div>
 
-      {workout.coach_notes ? (
-        <p className="rounded-xl bg-background px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
-          {workout.coach_notes}
-        </p>
-      ) : null}
+        {workout.coach_notes ? (
+          <p className="rounded-xl bg-background px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
+            {workout.coach_notes}
+          </p>
+        ) : null}
 
-      <ol className="flex flex-col divide-y divide-border">
-        {workout.exercises.map((ex, i) => (
-          <li key={i} className="flex items-baseline justify-between gap-3 py-2.5">
-            <span className={cn("font-medium", ex.type === "cardio" && "text-info")}>{ex.name}</span>
-            <span className="shrink-0 text-right text-sm text-muted-foreground">{summarizeExercise(ex)}</span>
-          </li>
-        ))}
-      </ol>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Cviky">
+          {shown.map((ex, i) => (
+            <li
+              key={i}
+              className={cn(
+                "rounded-full bg-muted px-3 py-1.5 text-xs",
+                ex.type === "cardio" ? "text-info" : "text-foreground/85",
+              )}
+            >
+              {ex.name} <span className="text-muted-foreground">{summarizeExercise(ex)}</span>
+            </li>
+          ))}
+          {more > 0 ? (
+            <li className="rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">+{more} další</li>
+          ) : null}
+        </ul>
 
-      {canStart ? (
-        <Button asChild className="h-14 rounded-2xl text-[17px] font-bold">
-          <Link href={`/trenink/zacit/${item.id}`}>
+        {canStart ? (
+          <Button asChild className="h-14 rounded-2xl text-[17px] font-bold">
+            <Link href={`/trenink/zacit/${item.id}`}>
+              <Play aria-hidden="true" className="fill-current" />
+              Začít trénink
+            </Link>
+          </Button>
+        ) : (
+          <Button disabled className="h-14 rounded-2xl text-[17px] font-bold">
             <Play aria-hidden="true" className="fill-current" />
             Začít trénink
+          </Button>
+        )}
+        {queued ? (
+          <Link href="#fronta" className="-my-1 flex min-h-11 items-center justify-center text-xs text-muted-foreground">
+            Ve frontě {queued === 1 ? "ještě 1 trénink" : queued < 5 ? `ještě ${queued} tréninky` : `ještě ${queued} tréninků`}
           </Link>
-        </Button>
-      ) : (
-        <Button disabled className="h-14 rounded-2xl text-[17px] font-bold">
-          <Play aria-hidden="true" className="fill-current" />
-          Začít trénink
-        </Button>
-      )}
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -196,30 +253,167 @@ function RemoveButton({ id, title }: { id: string; title: string }) {
   );
 }
 
-function StatsRow({ stats }: { stats: SessionStats | null }) {
-  let last = "–";
-  if (stats?.lastFinishedAt) {
-    const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(d);
-    const days = Math.round(
-      (Date.parse(fmt(new Date())) - Date.parse(fmt(new Date(stats.lastFinishedAt)))) / 86_400_000,
-    );
-    last = days === 0 ? "dnes" : days === 1 ? "včera" : `před ${days} dny`;
-  }
-  const n = stats?.thisMonth ?? 0;
-  const word = n === 1 ? "trénink" : n >= 2 && n <= 4 ? "tréninky" : "tréninků";
+function daysAgo(days: number) {
+  return days === 0 ? "dnes" : days === 1 ? "včera" : `před ${days} dny`;
+}
+
+function tonnage(kg: number) {
+  return kg >= 1000 ? `${fmtNum(kg / 1000)} t` : `${Math.round(kg)} kg`;
+}
+
+function StatTiles({ stats }: { stats: DashboardStats }) {
+  const diff = stats.setsThisWeek - stats.setsLastWeek;
+  const n = stats.workoutsThisWeek;
   return (
-    <section className="grid grid-cols-2 gap-2.5">
-      <Stat label="Poslední trénink" value={last} />
-      <Stat label="Tento měsíc" value={`${n} ${word}`} />
+    <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-label="Statistiky">
+      <Tile
+        label="Tento týden"
+        value={`${n} ${n === 1 ? "trénink" : n >= 2 && n <= 4 ? "tréninky" : "tréninků"}`}
+        note={`minulý týden ${stats.workoutsLastWeek}`}
+      />
+      <Tile
+        label="Série tento týden"
+        value={String(stats.setsThisWeek)}
+        note={
+          stats.setsLastWeek || stats.setsThisWeek
+            ? `${diff > 0 ? "+" : ""}${diff} proti minulému`
+            : "zatím nic"
+        }
+        good={diff > 0}
+      />
+      <Tile label="Zvednuto tento týden" value={tonnage(stats.tonnageThisWeek)} note="kg × opakování" />
+      <Tile
+        label="Rekordy tento měsíc"
+        value={String(stats.recordsThisMonth)}
+        icon
+        note={
+          stats.latestRecord
+            ? `${stats.latestRecord.exercise} ${fmtTopSet(stats.latestRecord)}`
+            : "první přijde brzy"
+        }
+      />
     </section>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Tile({ label, value, note, good, icon }: { label: string; value: string; note: string; good?: boolean; icon?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5">
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-[20px] bg-card px-4 py-3.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-heading text-[22px] font-bold">{value}</span>
+      <span className="flex items-center gap-2 font-heading text-[26px] leading-none font-bold">
+        {value}
+        {icon ? <Trophy className="size-5 text-primary" aria-hidden="true" /> : null}
+      </span>
+      <span className={cn("truncate text-xs", good ? "text-success" : "text-muted-foreground")}>{note}</span>
     </div>
+  );
+}
+
+function MuscleGroups({ stats }: { stats: DashboardStats }) {
+  if (!stats.groups.length) return null;
+  const max = Math.max(...stats.groups.map((g) => g.sets));
+  return (
+    <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-heading text-[17px] font-bold">Série podle partií</h2>
+        <span className="text-xs text-muted-foreground">posledních {stats.groupDays} dní</span>
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {stats.groups.map((g) => (
+          <li key={g.group} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-2.5">
+            <span className="truncate text-sm">{g.label}</span>
+            <span className="h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <span
+                className="block h-full rounded-full bg-brand-gradient"
+                style={{ width: `${Math.max(4, (g.sets / max) * 100)}%` }}
+              />
+            </span>
+            <span className="text-right font-heading text-sm font-bold tabular-nums">{g.sets}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">Pracovní série bez rozcviček a vynechaných.</p>
+    </section>
+  );
+}
+
+function Highlight({ stats }: { stats: DashboardStats }) {
+  const h = stats.highlight;
+  if (!h) return null;
+  const last = h.points[h.points.length - 1];
+  const values = h.points.map((p) => p.value);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const path = h.points
+    .map((p, i) => {
+      const x = h.points.length === 1 ? 50 : 2 + (i / (h.points.length - 1)) * 96;
+      const y = 34 - ((p.value - lo) / span) * 28;
+      return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const round = (v: number) => Math.round(v * 2) / 2;
+  return (
+    <Link href={progressHref(h, "e1rm")} className="flex flex-col gap-2 rounded-[20px] bg-card p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-heading text-[17px] font-bold">Progres</h2>
+        <span className="flex items-center text-sm text-primary">
+          Vše
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </span>
+      </div>
+      <span className="text-sm text-muted-foreground">{h.name} · odhad 1RM</span>
+      <span className="flex items-baseline gap-2">
+        <span className="font-heading text-[26px] font-bold">{fmtNum(round(last.value))} kg</span>
+        {h.change !== null && Math.abs(h.change) >= 0.5 ? (
+          <span className={cn("text-sm font-semibold", h.change > 0 ? "text-success" : "text-muted-foreground")}>
+            {h.change > 0 ? "+" : ""}
+            {fmtNum(round(h.change))} kg
+          </span>
+        ) : null}
+      </span>
+      {h.points.length > 1 ? (
+        <svg viewBox="0 0 100 38" preserveAspectRatio="none" className="h-16 w-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="dash-line" x1="0" x2="1">
+              <stop offset="0" stopColor="var(--gradient-start)" />
+              <stop offset="0.5" stopColor="var(--primary)" />
+              <stop offset="1" stopColor="var(--gradient-end)" />
+            </linearGradient>
+          </defs>
+          <path
+            d={path}
+            fill="none"
+            stroke="url(#dash-line)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      ) : null}
+    </Link>
+  );
+}
+
+function LastWorkout({ session, sets, today }: { session: FinishedSession; sets: number | null; today: string }) {
+  const minutes = Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 60_000);
+  const since = daysBetween(pragueDay(session.startedAt), today);
+  return (
+    <Link href={`/historie/${session.id}`} className="flex items-center gap-3 rounded-[20px] bg-card px-4 py-3.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-xs text-muted-foreground">
+          Poslední trénink · {daysAgo(since)}
+          {minutes > 0 ? ` · ${minutes} min` : ""}
+        </span>
+        <span className="truncate font-semibold">{session.title}</span>
+        {sets !== null ? (
+          <span className="text-xs text-muted-foreground">
+            {sets} {sets === 1 ? "série" : sets >= 2 && sets <= 4 ? "série" : "sérií"}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </Link>
   );
 }
