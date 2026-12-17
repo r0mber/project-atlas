@@ -40,6 +40,8 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
         name: ex.original.name,
         exercise_id: ex.exercise?.code,
         status,
+        added: ex.added ? (true as const) : undefined,
+        superset: ex.group ?? undefined,
         replaced_with: optional(ex.replacedWith),
         replaced_with_id: ex.replacedWith ? ex.replacedExercise?.code : undefined,
         skip_reason: ex.skipped ? (ex.skipReason ?? undefined) : undefined,

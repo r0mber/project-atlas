@@ -26,6 +26,10 @@ const exerciseRefs = {
   skip_note: optionalText(300),
   /** Pain during this exercise. */
   pain: optionalText(300),
+  /** Added in the gym, not in the trainer's plan. */
+  added: z.literal(true).optional(),
+  /** Superset letter as really done (joined / split in the gym, or as planned). */
+  superset: z.string().regex(/^[A-Z]$/).optional(),
 };
 
 export const loggedSetSchema = z
