@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
 import { DeleteWorkout } from "./delete-button";
+import { EditTimes } from "./edit-times";
 import { ExportPanel } from "./export-panel";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
@@ -67,6 +68,8 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           {daysSinceLabel(protocol.days_since_last)}
         </span>
         <h1 className="font-heading text-[28px] font-bold tracking-tight md:text-4xl">{protocol.workout_title}</h1>
+        <span className="text-[13px] text-muted-foreground">Délka {protocol.duration_min} min</span>
+        <EditTimes id={session.id} startedAt={protocol.started_at} finishedAt={protocol.finished_at} />
       </header>
 
       <div className="flex flex-col gap-5">
