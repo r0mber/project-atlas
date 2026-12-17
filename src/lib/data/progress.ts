@@ -256,3 +256,25 @@ export async function getRecordBook(before?: string): Promise<Result<RecordBook>
   }
   return { ok: true, value: book };
 }
+
+/** Body weight from the check-ins of finished workouts, oldest first. */
+export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: number }[]>> {
+  await requireUser();
+  const supabase = await createClient();
+  const out: { startedAt: string; kg: number }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("workout_sessions")
+      .select("started_at, checkin")
+      .eq("status", "done")
+      .order("started_at")
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, error: describeSessionError(error) };
+    for (const r of data ?? []) {
+      const kg = Number((r.checkin as { body_weight_kg?: unknown } | null)?.body_weight_kg);
+      if (Number.isFinite(kg) && kg > 0) out.push({ startedAt: r.started_at, kg });
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return { ok: true, value: out };
+}
