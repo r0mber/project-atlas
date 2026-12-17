@@ -31,7 +31,7 @@ Migrace `supabase/migrations/20261217000000_workout_sessions.sql`. Všechny tabu
 |---|---|---|
 | `planned_workout_id` | uuid | odkaz do fronty |
 | `title`, `workout` | text, jsonb | kopie tréninku z plánu (plán se může později změnit) |
-| `status` | text | `in_progress` / `done` / `abandoned`; max. 1 `in_progress` |
+| `status` | text | `in_progress` / `done` (`abandoned` se už nepoužívá: zrušený trénink se smaže i se sériemi); max. 1 `in_progress` |
 | `started_at`, `finished_at` | timestamptz | |
 | `checkin` | jsonb | `{ sleep, energy, soreness, pain?, note? }` |
 | `session_rpe`, `notes` | numeric, text | z obrazovky Dokončit |
