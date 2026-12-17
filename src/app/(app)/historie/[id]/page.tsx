@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, CircleCheck, MessageSquareQuote, Trophy } from "lucide-react";
-import { getCoachReview, getDaysSinceLast, getSession, type CoachReview } from "@/lib/data/workout-sessions";
+import { getCoachReview, getDaysSinceLast, getPastSessions, getSession, type CoachReview } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
-import { getRecordBook } from "@/lib/data/progress";
-import { sessionRecords } from "@/lib/workout/records";
+import { getProgressSets } from "@/lib/data/progress";
+import { addToBook, sessionRecords, type RecordBook } from "@/lib/workout/records";
+import { buildSummary } from "@/lib/workout/summary";
 import type { Protocol } from "@/lib/schemas/protocol";
 import { buildProtocol } from "@/lib/workout/protocol";
 import {
@@ -24,6 +25,7 @@ import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
 import { DeleteWorkout } from "./delete-button";
 import { EditTimes } from "./edit-times";
 import { ExportPanel } from "./export-panel";
+import { SummaryView } from "./summary-view";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
 
@@ -40,16 +42,34 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const [days, book, catalog, review] = await Promise.all([
+  const [days, history, past, catalog, review] = await Promise.all([
     getDaysSinceLast(session),
-    getRecordBook(session.startedAt),
+    getProgressSets(),
+    getPastSessions(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
   ]);
   // Records against the workouts before this one; left out when history can't be read.
-  const records =
-    book.ok && catalog.ok ? sessionRecords(session.exercises, session.sets, book.value, catalog.value) : undefined;
+  let records: ReturnType<typeof sessionRecords> | undefined;
+  if (history.ok && catalog.ok) {
+    const book: RecordBook = {};
+    const before = Date.parse(session.startedAt);
+    for (const s of history.value) if (Date.parse(s.startedAt) < before) addToBook(book, s.key, s);
+    records = sessionRecords(session.exercises, session.sets, book, catalog.value);
+  }
   const protocol = buildProtocol(session, days.ok ? days.value : null, records);
+  const rest = protocol.rest_summary?.between_sets_avg_s;
+  const summary =
+    history.ok && past.ok && catalog.ok
+      ? buildSummary({
+          session,
+          history: history.value,
+          past: past.value,
+          catalog: catalog.value,
+          records,
+          restBetweenSets: rest != null ? fmtRest(rest) : null,
+        })
+      : null;
   const json = JSON.stringify(protocol, null, 2);
   const text = protocolToText(protocol);
 
@@ -81,7 +101,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           </p>
         ) : null}
 
-        <Stats protocol={protocol} />
+        {summary ? <SummaryView summary={summary} /> : <Stats protocol={protocol} />}
         {review ? <Review review={review} /> : null}
         <ExportPanel json={json} text={text} title={protocol.workout_title} />
         <Exercises protocol={protocol} />

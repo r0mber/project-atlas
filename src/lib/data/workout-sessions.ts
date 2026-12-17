@@ -4,6 +4,7 @@ import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan"
 import { SET_ISSUES, SKIP_REASONS, type SetIssue, type SkipReason } from "@/lib/schemas/protocol";
 import { matchByName } from "@/lib/exercises/catalog";
 import type { CheckIn, ExerciseRef, SessionExercise, SessionSet, SetKind, WorkoutSession } from "@/lib/workout/types";
+import type { PastSession } from "@/lib/workout/summary";
 
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 /** Unknown column: the catalog migration has not been run yet. */
@@ -174,6 +175,29 @@ export async function getFinishedSessions(
       title: r.title,
       startedAt: r.started_at,
       finishedAt: r.finished_at ?? r.started_at,
+    })),
+  };
+}
+
+/** Finished workouts started before `before`, newest first, for comparisons in the summary. */
+export async function getPastSessions(before: string, limit = 200): Promise<Result<PastSession[]>> {
+  const { supabase } = await db();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("id, title, started_at, finished_at, session_rpe")
+    .eq("status", "done")
+    .lt("started_at", before)
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  if (error) return { ok: false, error: describeSessionError(error) };
+  return {
+    ok: true,
+    value: (data ?? []).map((r) => ({
+      id: r.id,
+      title: r.title,
+      startedAt: r.started_at,
+      finishedAt: r.finished_at ?? r.started_at,
+      sessionRpe: r.session_rpe === null ? null : Number(r.session_rpe),
     })),
   };
 }
