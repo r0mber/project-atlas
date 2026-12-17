@@ -8,7 +8,7 @@ import { getCatalog } from "@/lib/data/exercises";
 import { getLastTimes } from "@/lib/data/progress";
 import { countLabel } from "@/lib/format-plan";
 import { exerciseKey, lastTimeSummary } from "@/lib/workout/last-time";
-import { PlanReview, type PlanRow } from "./plan-review";
+import { PlanReview, type LastByCode, type PlanRow } from "./plan-review";
 
 export const metadata: Metadata = { title: "Začít trénink" };
 
@@ -23,10 +23,11 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
   if (!item) redirect("/");
 
   const [lastTimes, catalog] = await Promise.all([getLastTimes(), getCatalog()]);
+  const catalogList = catalog.ok ? catalog.value : [];
   const rows: PlanRow[] = item.workout.exercises.map((ex, i) => {
     const key = exerciseKey(
       { code: ex.exercise_id ?? null, replacedCode: null, name: ex.name, replacedWith: null },
-      catalog.ok ? catalog.value : [],
+      catalogList,
     );
     const last = lastTimes.ok ? lastTimes.value[key] : undefined;
     const group = ex.type === "strength" ? (ex.group ?? null) : null;
@@ -40,8 +41,18 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
       sets: null,
       last: last ? lastTimeSummary(last) : null,
       lastSets: last?.type === "strength" ? last.sets : null,
+      added: null,
     };
   });
+
+  // Last time per catalog code, for exercises added here before the start.
+  const lastByCode: LastByCode = {};
+  if (lastTimes.ok) {
+    for (const e of catalogList) {
+      const last = lastTimes.value[e.code];
+      if (last) lastByCode[e.code] = { summary: lastTimeSummary(last), sets: last.type === "strength" ? last.sets : null };
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -81,7 +92,7 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
         </p>
       ) : null}
 
-      <PlanReview plannedId={item.id} rows={rows} />
+      <PlanReview plannedId={item.id} rows={rows} catalog={catalogList} lastByCode={lastByCode} />
     </div>
   );
 }
