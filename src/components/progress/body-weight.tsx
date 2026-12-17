@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { shortDay } from "@/lib/progress/dates";
 import type { SmoothedPoint } from "@/lib/progress/body";
 import { fmtNum } from "@/lib/progress/stats";
@@ -9,7 +10,16 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
  * Body weight from check-ins: single readings as dots with their value, the smoothed average as a line.
  * Always rendered, so it is clear where the weight comes from even before the first reading.
  */
-export function BodyWeight({ points, change30 }: { points: SmoothedPoint[]; change30: number | null }) {
+export function BodyWeight({
+  points,
+  change30,
+  entry,
+}: {
+  points: SmoothedPoint[];
+  change30: number | null;
+  /** Optional form for entering today's weight (Profil). */
+  entry?: ReactNode;
+}) {
   const last = points.at(-1);
 
   return (
@@ -29,13 +39,14 @@ export function BodyWeight({ points, change30 }: { points: SmoothedPoint[]; chan
           </span>
         ) : null}
       </div>
+      {entry}
       {points.length >= 2 ? <Chart points={points} /> : null}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {points.length >= 2
-          ? "Tečky jsou jednotlivá vážení z check-inu, čára je vyhlazený průměr (zhruba týden), aby výkyvy neklamaly."
+          ? "Tečky jsou jednotlivá vážení (z check-inu nebo zapsaná v Profilu), čára je vyhlazený průměr (zhruba týden), aby výkyvy neklamaly."
           : points.length === 1
-            ? "Graf se ukáže od dvou vážení. Váhu zadáváš při check-inu před tréninkem (pole Tělesná váha)."
-            : "Zatím tu není žádné vážení. Váhu zadáš při check-inu před tréninkem v poli Tělesná váha, graf se ukáže od dvou vážení."}
+            ? "Graf se ukáže od dvou vážení. Váhu zapíšeš v Profilu nebo při check-inu před tréninkem."
+            : "Zatím tu není žádné vážení. Váhu zapíšeš v Profilu nebo při check-inu před tréninkem, graf se ukáže od dvou vážení."}
       </p>
     </section>
   );

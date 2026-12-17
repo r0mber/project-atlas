@@ -254,6 +254,13 @@ export async function getRecordBook(before?: string): Promise<Result<RecordBook>
 }
 
 /** Body weight from the check-ins of finished workouts, oldest first. */
+/** Error codes for a table that does not exist yet (migration not run). */
+const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
+
+/**
+ * Body weight readings, oldest first: from workout check-ins and from entries in Profil
+ * (table body_weights). Before its migration runs, only check-ins are returned.
+ */
 export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: number }[]>> {
   const { supabase } = await db();
   const out: { startedAt: string; kg: number }[] = [];
@@ -271,5 +278,22 @@ export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: 
     }
     if (!data || data.length < PAGE) break;
   }
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("body_weights")
+      .select("measured_at, kg")
+      .order("day")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      if (error.code && MISSING_TABLE.has(error.code)) break;
+      return { ok: false, error: `Chyba databáze: ${error.message}` };
+    }
+    for (const r of data ?? []) {
+      const kg = Number(r.kg);
+      if (Number.isFinite(kg) && kg > 0) out.push({ startedAt: r.measured_at, kg });
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  out.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   return { ok: true, value: out };
 }

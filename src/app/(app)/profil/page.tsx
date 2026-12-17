@@ -8,6 +8,7 @@ import { BadgeMedal } from "@/components/game/badge-icon";
 import { LevelRing, XpBar, fmtXp } from "@/components/game/level-ring";
 import { BodyWeight } from "@/components/progress/body-weight";
 import { getGame } from "@/lib/data/game";
+import { WeightEntry } from "./_components/weight-entry";
 import { getBodyWeights } from "@/lib/data/progress";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
@@ -25,7 +26,13 @@ export default async function ProfilePage() {
   await connection();
   const [loaded, weights] = await Promise.all([getGame(), getBodyWeights()]);
   const smoothed = weights.ok && weights.value.length ? smoothWeights(weightsByDay(weights.value)) : [];
-  const bodyWeight = <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />;
+  const bodyWeight = (
+    <BodyWeight
+      points={smoothed}
+      change30={trendChange(smoothed, 30)}
+      entry={<WeightEntry lastKg={smoothed.at(-1)?.kg ?? null} />}
+    />
+  );
   if (!loaded.ok) {
     return (
       <>
