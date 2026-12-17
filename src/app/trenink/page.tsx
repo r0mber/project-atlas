@@ -3,18 +3,21 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getActiveSession } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
-import { getLastTimes, getRecordBook } from "@/lib/data/progress";
+import { getLastTimes, getProgressSets } from "@/lib/data/progress";
+import { averageByKey } from "@/lib/workout/last-time";
+import { addToBook, type RecordBook } from "@/lib/workout/records";
+import { AVG_DAYS } from "@/lib/workout/summary";
 import { WorkoutRunner } from "./_components/workout-runner";
 
 export const metadata: Metadata = { title: "Trénink" };
 
 /** Workout mode for the running workout. Start one from the home screen. */
 export default async function WorkoutPage() {
-  const [active, catalog, lastTimes, recordBook] = await Promise.all([
+  const [active, catalog, lastTimes, history] = await Promise.all([
     getActiveSession(),
     getCatalog(),
     getLastTimes(),
-    getRecordBook(),
+    getProgressSets(),
   ]);
 
   if (!active.ok) {
@@ -31,13 +34,24 @@ export default async function WorkoutPage() {
   }
   if (!active.value) redirect("/");
 
+  // Bests for live records, and the 6-week average for the Minule card (both from finished workouts only).
+  let recordBook: RecordBook | null = null;
+  let averages = null;
+  if (history.ok) {
+    recordBook = {};
+    for (const s of history.value) addToBook(recordBook, s.key, s);
+    const start = Date.parse(active.value.startedAt);
+    averages = averageByKey(history.value, start - AVG_DAYS * 86_400_000, start);
+  }
+
   // Without the catalog (migration not run yet) the workout still runs, only replacing has nothing to pick from.
   return (
     <WorkoutRunner
       session={active.value}
       catalog={catalog.ok ? catalog.value : []}
       lastTimes={lastTimes.ok ? lastTimes.value : null}
-      recordBook={recordBook.ok ? recordBook.value : null}
+      recordBook={recordBook}
+      averages={averages}
     />
   );
 }

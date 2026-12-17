@@ -5,7 +5,7 @@ import { ChevronDown, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { daysBetween, pragueDay } from "@/lib/progress/dates";
 import { doneSetsOf, setsOf } from "@/lib/workout/logic";
-import type { LastSet, LastTime } from "@/lib/workout/last-time";
+import type { AverageSets, LastSet, LastTime } from "@/lib/workout/last-time";
 import type { SessionExercise, SessionSet } from "@/lib/workout/types";
 import { fmtNum } from "./format";
 
@@ -66,16 +66,21 @@ const work = <T extends { kind: string }>(s: T) => s.kind !== "warmup";
  */
 export function LastTimeCard({
   last,
+  average,
   now,
   exercise,
   sets,
 }: {
   last: LastTime | undefined;
+  /** Average of the last 6 weeks; when there is one, a switch shows it instead of last time. */
+  average?: AverageSets;
   now: string;
   exercise: SessionExercise;
   sets: SessionSet[];
 }) {
   const [open, setOpen] = useState(true);
+  // Tap only: a horizontal swipe here would switch exercises.
+  const [mode, setMode] = useState<"last" | "avg">("last");
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from localStorage after hydration
@@ -105,7 +110,10 @@ export function LastTimeCard({
   }
 
   // --- Rows: last time's work sets next to today's (done first, then what is left of the plan) ---
-  const lastSets: LastSet[] = last.type === "strength" ? last.sets.filter(work) : [];
+  const canAverage = last.type === "strength" && !!average;
+  const avg = canAverage && mode === "avg";
+  const lastSets: LastSet[] = avg ? average!.sets : last.type === "strength" ? last.sets.filter(work) : [];
+  const ref = avg ? "průměr" : "minule";
   const done = doneSetsOf(sets, exercise.id).filter(work);
   const covered = new Set(setsOf(sets, exercise.id).map((s) => s.plannedIndex));
   const planned =
@@ -139,7 +147,7 @@ export function LastTimeCard({
     const dw = bestToday - bestLast;
     summary =
       Math.abs(dw) >= 0.01
-        ? `Dnes ${dw > 0 ? "+" : "−"}${fmtNum(Math.abs(dw))} kg proti minule`
+        ? `Dnes ${dw > 0 ? "+" : "−"}${fmtNum(Math.abs(dw))} kg${bestLast > 0 ? ` (${dw > 0 ? "+" : "−"}${Math.round((Math.abs(dw) / bestLast) * 100)} %)` : ""} proti ${avg ? "průměru" : "minule"}`
         : `Dnes stejná váha, ${done.length} z ${lastSets.length} sérií`;
   } else {
     const weights = [...new Set(lastSets.map((s) => s.weightKg).filter((w): w is number => !!w))];
@@ -158,7 +166,7 @@ export function LastTimeCard({
         <History className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-            Minule · {whenLabel(last.startedAt, now)}
+            {avg ? `Ø 6 týdnů · z ${average!.sessions} ${average!.sessions === 1 ? "tréninku" : "tréninků"}` : `Minule · ${whenLabel(last.startedAt, now)}`}
           </span>
           {!open ? <span className="truncate text-sm font-semibold">{summary}</span> : null}
         </span>
@@ -168,12 +176,32 @@ export function LastTimeCard({
         />
       </button>
 
+      {open && canAverage ? (
+        <div role="tablist" aria-label="Srovnat s" data-no-swipe className="-mt-1 grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
+          {(["last", "avg"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "min-h-11 rounded-lg text-sm font-semibold transition-colors",
+                mode === m ? "bg-secondary text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {m === "last" ? "Minule" : "Průměr 6 týdnů"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {open && last.type === "cardio" ? <span className="text-sm font-semibold tabular-nums">{summary}</span> : null}
 
       {open && last.type === "strength" ? (
         <>
           <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
-            <Legend className="bg-input">minule</Legend>
+            <Legend className="bg-input">{ref}</Legend>
             <Legend className="bg-brand-gradient">dnes</Legend>
             <Legend className="border-[1.5px] border-dashed border-primary">plán</Legend>
           </div>
@@ -191,7 +219,9 @@ export function LastTimeCard({
                         {amountLabel(l, l.rpe)}
                       </Bar>
                     ) : (
-                      <span className="h-[22px] text-xs leading-[22px] text-muted-foreground">minule nebyla</span>
+                      <span className="h-[22px] text-xs leading-[22px] text-muted-foreground">
+                        {avg ? "v průměru není" : "minule nebyla"}
+                      </span>
                     )}
                     {t ? (
                       t.done ? (
@@ -224,12 +254,15 @@ export function LastTimeCard({
             <div className="flex flex-col gap-1.5 pt-0.5">
               <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>Objem dnes {fmtNum(Math.round(todayVolume))} kg</span>
-                <span>minule {fmtNum(Math.round(lastVolume))} kg</span>
+                <span>
+                  {ref} {fmtNum(Math.round(lastVolume))} kg ({todayVolume >= lastVolume ? "+" : "−"}
+                  {Math.round((Math.abs(todayVolume - lastVolume) / lastVolume) * 100)} %)
+                </span>
               </div>
               <div
                 className="h-2 overflow-hidden rounded-full bg-input"
                 role="img"
-                aria-label={`Dnes ${Math.round((todayVolume / lastVolume) * 100)} % minulého objemu`}
+                aria-label={`Dnes ${Math.round((todayVolume / lastVolume) * 100)} % ${avg ? "průměrného" : "minulého"} objemu`}
               >
                 <div
                   className="h-full bg-brand-gradient"
