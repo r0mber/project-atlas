@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bandage,
@@ -14,7 +14,9 @@ import {
   Plus,
   Replace,
   SkipForward,
+  Trophy,
   Undo2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -55,6 +57,7 @@ import { useSwipe } from "./use-swipe";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
 import { sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
+import { RECORD_LABEL, sessionRecords, type RecordBook, type RecordKind } from "@/lib/workout/records";
 import { PainSheet } from "./pain-sheet";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
@@ -68,11 +71,14 @@ export function WorkoutRunner({
   session,
   catalog: initialCatalog,
   lastTimes,
+  recordBook,
 }: {
   session: WorkoutSession;
   catalog: CatalogExercise[];
   /** Last time per exercise; null = could not be loaded (then nothing is shown). */
   lastTimes: LastTimes | null;
+  /** Bests from earlier workouts; null = could not be loaded (then no records are shown). */
+  recordBook: RecordBook | null;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
   const [exercises, setExercises] = useState(session.exercises);
@@ -86,8 +92,20 @@ export function WorkoutRunner({
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [unsaved, setUnsaved] = useState<Record<string, Unsaved>>({});
   const [restored, setRestored] = useState(false);
+  // New personal record, shown right after the set.
+  const [record, setRecord] = useState<{ setId: string; text: string } | null>(null);
   // Plan of the exercise expanded or collapsed (then a progress bar shows the sets). Remembered for all workouts.
   const [planOpen, setPlanOpen] = useState(true);
+
+  const records = useMemo(
+    () => (recordBook ? sessionRecords(exercises, sets, recordBook, catalog) : new Map<string, RecordKind[]>()),
+    [exercises, sets, recordBook, catalog],
+  );
+  useEffect(() => {
+    if (!record) return;
+    const timer = setTimeout(() => setRecord(null), 8000);
+    return () => clearTimeout(timer);
+  }, [record]);
 
   const now = useNow(true);
   useWakeLock();
@@ -207,6 +225,14 @@ export function WorkoutRunner({
     const nextSets = [...sets, set];
     setSets(nextSets);
     setExtraSet(false);
+    const found = recordBook ? sessionRecords(exercises, nextSets, recordBook, catalog).get(set.id) : undefined;
+    if (found?.length) {
+      navigator.vibrate?.([30, 60, 30]);
+      setRecord({
+        setId: set.id,
+        text: `${displayName(current)}: ${loggedLabel(set)} · ${found.map((k) => RECORD_LABEL[k]).join(", ")}`,
+      });
+    }
     persist(`set:${set.id}`, `série (${displayName(current)})`, () => saveSet({ ...set, sessionId: session.id }));
 
     const nextId = pickNextExercise(exercises, nextSets, current.id);
@@ -452,6 +478,30 @@ export function WorkoutRunner({
         </div>
       ) : null}
 
+      {record ? (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-2xl bg-brand-gradient p-[1.5px]"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[15px] bg-card py-2 pr-1 pl-4">
+            <Trophy className="size-6 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-heading font-bold">Nový osobní rekord!</span>
+              <span className="text-sm text-muted-foreground">{record.text}</span>
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full"
+              onClick={() => setRecord(null)}
+              aria-label="Zavřít"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Exercise chips: jump to any exercise */}
       <nav ref={chipsRef} aria-label="Cviky" className="relative -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
         <Button
@@ -543,6 +593,7 @@ export function WorkoutRunner({
               <SetList
                 exercise={current}
                 sets={sets}
+                records={records}
                 nextIndex={extraSet ? null : nextIndex}
                 editingSetId={editingSetId}
                 onEdit={(id) => setEditingSetId(editingSetId === id ? null : id)}
@@ -823,12 +874,14 @@ function setRows(exercise: SessionExercise, sets: SessionSet[], nextIndex: numbe
 function SetList({
   exercise,
   sets,
+  records,
   nextIndex,
   editingSetId,
   onEdit,
 }: {
   exercise: SessionExercise;
   sets: SessionSet[];
+  records: Map<string, RecordKind[]>;
   nextIndex: number | null;
   editingSetId: string | null;
   onEdit: (id: string) => void;
@@ -876,6 +929,7 @@ function SetList({
                   skipped
                     ? `vynecháno${row.logged?.skipReason ? `: ${SKIP_REASON_LABEL[row.logged.skipReason].toLowerCase()}` : ""}`
                     : null,
+                  row.logged && records.has(row.logged.id) ? "osobní rekord" : null,
                   kind !== "working" ? KIND_LABEL[kind] : null,
                   row.logged && !skipped && row.planned ? `plán ${plannedLabel(row.planned)}` : null,
                   row.logged && !row.planned ? "série navíc" : null,

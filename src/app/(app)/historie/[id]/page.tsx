@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, CircleCheck } from "lucide-react";
+import { ChevronLeft, CircleCheck, Trophy } from "lucide-react";
 import { getDaysSinceLast, getSession } from "@/lib/data/workout-sessions";
+import { getCatalog } from "@/lib/data/exercises";
+import { getRecordBook } from "@/lib/data/progress";
+import { sessionRecords } from "@/lib/workout/records";
 import type { Protocol } from "@/lib/schemas/protocol";
 import { buildProtocol } from "@/lib/workout/protocol";
 import {
@@ -36,8 +39,15 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const days = await getDaysSinceLast(session);
-  const protocol = buildProtocol(session, days.ok ? days.value : null);
+  const [days, book, catalog] = await Promise.all([
+    getDaysSinceLast(session),
+    getRecordBook(session.startedAt),
+    getCatalog(),
+  ]);
+  // Records against the workouts before this one; left out when history can't be read.
+  const records =
+    book.ok && catalog.ok ? sessionRecords(session.exercises, session.sets, book.value, catalog.value) : undefined;
+  const protocol = buildProtocol(session, days.ok ? days.value : null, records);
   const json = JSON.stringify(protocol, null, 2);
   const text = protocolToText(protocol);
 
@@ -174,6 +184,12 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                         <span>
                           <span className="text-muted-foreground">{SET_KIND_LABEL[set.kind]}:</span> {setLabel(set)}
                           {set.planned === null ? <span className="text-muted-foreground"> · navíc</span> : null}
+                          {set.records?.length ? (
+                            <span className="ml-1.5 inline-flex items-center gap-1 rounded-md bg-primary/15 px-1.5 py-0.5 align-middle text-xs font-semibold text-primary">
+                              <Trophy className="size-3" aria-hidden="true" />
+                              Rekord
+                            </span>
+                          ) : null}
                         </span>
                         {rest ? (
                           <span

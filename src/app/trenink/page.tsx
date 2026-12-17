@@ -3,14 +3,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getActiveSession } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
-import { getLastTimes } from "@/lib/data/progress";
+import { getLastTimes, getRecordBook } from "@/lib/data/progress";
 import { WorkoutRunner } from "./_components/workout-runner";
 
 export const metadata: Metadata = { title: "Trénink" };
 
 /** Workout mode for the running workout. Start one from the home screen. */
 export default async function WorkoutPage() {
-  const [active, catalog, lastTimes] = await Promise.all([getActiveSession(), getCatalog(), getLastTimes()]);
+  const [active, catalog, lastTimes, recordBook] = await Promise.all([
+    getActiveSession(),
+    getCatalog(),
+    getLastTimes(),
+    getRecordBook(),
+  ]);
 
   if (!active.ok) {
     return (
@@ -32,6 +37,7 @@ export default async function WorkoutPage() {
       session={active.value}
       catalog={catalog.ok ? catalog.value : []}
       lastTimes={lastTimes.ok ? lastTimes.value : null}
+      recordBook={recordBook.ok ? recordBook.value : null}
     />
   );
 }
