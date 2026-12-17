@@ -14,7 +14,7 @@ Nahoře na souhrnu tréninku (`/historie/[id]`, kam se dostaneš po dokončení)
 - **Minule** u dlaždic (délka, zvednuto, RPE, pracovní série) = poslední dokončený trénink se stejným názvem (velikost písmen nevadí). U cviků = poslední trénink, kde byl ten cvik (stejně jako karta Minule v tréninku).
 - **Ø 6 týdnů** = průměr ze stejně pojmenovaných tréninků za 42 dní před tímto; u cviků průměr nejlepší série z tréninků s tím cvikem za 42 dní.
 - Nejlepší série: nejvyšší váha (při shodě víc opakování), bez rozcviček. Stejně jako na Progresu.
-- Zelená/fialová šipka = lepší, oranžová = horší. Délka, RPE a počet sérií nejsou ani lepší, ani horší, jsou šedě.
+- Fialová šipka = lepší, oranžová = horší. Délka, RPE a počet sérií nejsou ani lepší, ani horší, jsou šedě.
 - Kardio cviky v kartě zatím nejsou.
 
 ## Data
