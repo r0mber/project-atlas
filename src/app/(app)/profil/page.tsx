@@ -8,13 +8,14 @@ import { BadgeMedal } from "@/components/game/badge-icon";
 import { LevelRing, XpBar, fmtXp } from "@/components/game/level-ring";
 import { BodyWeight } from "@/components/progress/body-weight";
 import { getGame } from "@/lib/data/game";
-import { WeightEntry } from "./_components/weight-entry";
-import { getBodyWeights } from "@/lib/data/progress";
+import { BodyComposition } from "@/components/progress/body-composition";
+import { MeasurementEntry } from "./_components/measurement-entry";
+import { getBodyMeasurements, getBodyWeights } from "@/lib/data/progress";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
 import { TIER_LABEL } from "@/lib/game/badges";
 import { groupSetsAt } from "@/lib/game/levels";
-import { pragueDay, shortDay, longDay } from "@/lib/progress/dates";
+import { pragueDay, shortDay, longDay, todayKey } from "@/lib/progress/dates";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Profil" };
@@ -24,14 +25,17 @@ const weeks = (n: number) => (n === 1 ? "týden" : n >= 2 && n <= 4 ? "týdny" :
 /** Level, attributes, muscle groups, badges and challenges (docs/features/19-gamifikace.md). */
 export default async function ProfilePage() {
   await connection();
-  const [loaded, weights] = await Promise.all([getGame(), getBodyWeights()]);
+  const [loaded, weights, measurements] = await Promise.all([getGame(), getBodyWeights(), getBodyMeasurements()]);
   const smoothed = weights.ok && weights.value.length ? smoothWeights(weightsByDay(weights.value)) : [];
   const bodyWeight = (
-    <BodyWeight
-      points={smoothed}
-      change30={trendChange(smoothed, 30)}
-      entry={<WeightEntry lastKg={smoothed.at(-1)?.kg ?? null} />}
-    />
+    <>
+      <BodyWeight
+        points={smoothed}
+        change30={trendChange(smoothed, 30)}
+        entry={<MeasurementEntry lastKg={smoothed.at(-1)?.kg ?? null} today={todayKey()} />}
+      />
+      <BodyComposition measurements={measurements.ok ? measurements.value : []} />
+    </>
   );
   if (!loaded.ok) {
     return (
@@ -53,7 +57,7 @@ export default async function ProfilePage() {
           </Link>
           .
         </p>
-        <div className="mt-4">{bodyWeight}</div>
+        <div className="mt-4 flex flex-col gap-4">{bodyWeight}</div>
       </>
     );
   }

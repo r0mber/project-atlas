@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCatalog } from "@/lib/data/exercises";
 import { describeDbError, getQueue } from "@/lib/data/planned-workouts";
-import { getBodyWeights, getProgressSets, getRecordBook } from "@/lib/data/progress";
+import { getBodyMeasurements, getBodyWeights, getProgressSets, getRecordBook } from "@/lib/data/progress";
 import { queuePlan, updateQueuedWorkout } from "@/lib/data/queue-plan";
 import {
   describeSessionError,
@@ -17,7 +17,7 @@ import {
 import { MUSCLE_GROUPS, matchByName, normalizeName, type MuscleGroup } from "@/lib/exercises/catalog";
 import { describeCatalogError } from "@/lib/data/exercises";
 import { newExerciseSchema } from "@/lib/schemas/plan";
-import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
+import { compositionSeries, seriesChange, smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { addDays, daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
 import { exerciseMode, exerciseOverviews, personalRecords, sessionPoints, type ProgressSet } from "@/lib/progress/stats";
 import { weeklySets } from "@/lib/progress/weekly";
@@ -146,6 +146,39 @@ async function bodyWeight(r: Range = {}) {
   };
 }
 
+/** Morning measurements with body composition from the watch, plus changes of muscle and fat over 4 and 12 weeks. */
+async function bodyComposition(r: Range = {}) {
+  const list = unwrap(await getBodyMeasurements()).filter((m) => inRange(m.day, r));
+  const measured = list.filter((m) => m.muscleKg !== null || m.fatPct !== null || m.fatKg !== null || m.waterKg !== null);
+  const change = (key: "muscleKg" | "fatPct" | "fatKg", days: number) => {
+    const c = seriesChange(compositionSeries(list, key), days);
+    return c === null ? null : round(c);
+  };
+  const last = measured.at(-1);
+  return {
+    measurements: measured,
+    summary: last
+      ? {
+          last_day: last.day,
+          weight_kg: last.kg,
+          skeletal_muscle_kg: last.muscleKg,
+          body_fat_pct: last.fatPct,
+          body_fat_kg: last.fatKg,
+          body_water_kg: last.waterKg,
+          bmi: last.bmi,
+          bmr_kcal: last.bmrKcal,
+          measurements_total: measured.length,
+          change_4w: { skeletal_muscle_kg: change("muscleKg", 28), body_fat_pct: change("fatPct", 28), body_fat_kg: change("fatKg", 28) },
+          change_12w: { skeletal_muscle_kg: change("muscleKg", 84), body_fat_pct: change("fatPct", 84), body_fat_kg: change("fatKg", 84) },
+        }
+      : null,
+  };
+}
+
+const COMPOSITION_NOTE =
+  "Body composition comes from a Samsung Galaxy Watch (bioimpedance), entered by hand, usually once a week in the morning. " +
+  "Single values are rough and swing with hydration; judge the trend over several weeks, not one reading.";
+
 export function registerCoachTools(server: McpServer) {
   server.registerTool(
     "atlas_overview",
@@ -154,20 +187,21 @@ export function registerCoachTools(server: McpServer) {
       description:
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
-        "when each muscle group was last trained, body weight trend and work sets per muscle group for the last 4 weeks.",
+        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat) and work sets per muscle group for the last 4 weeks.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
     () =>
       run(async () => {
         const today = todayKey();
-        const [finished, queue, active, sets, catalog, weight] = await Promise.all([
+        const [finished, queue, active, sets, catalog, weight, composition] = await Promise.all([
           getFinishedSessions(500),
           getQueue(),
           getActiveSession(),
           getProgressSets(),
           getCatalog(),
           bodyWeight(),
+          bodyComposition(),
         ]);
         const workouts = unwrap(finished);
         const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
@@ -193,6 +227,7 @@ export function registerCoachTools(server: McpServer) {
           queue: queueItems(queue).map((q, i) => ({ queue_id: q.id, order: i + 1, title: q.title, imported_at: q.importedAt })),
           last_trained_by_muscle_group: lastByGroup(unwrap(sets), groupOf, today),
           body_weight: weight.summary,
+          body_composition: composition.summary,
           weekly_work_sets: {
             note: "Work sets (no warm-ups, no skipped sets) per muscle group, by week starting Monday; last = this week.",
             weeks: weekly.weeks,
@@ -359,8 +394,9 @@ export function registerCoachTools(server: McpServer) {
     {
       title: "Tělesná váha",
       description:
-        "Body weight from workout check-ins and weigh-ins the athlete entered in the app, one reading per day (the latest that day), oldest first, with a smoothed trend " +
-        "(about 7-day moving average) and the trend change over 7 and 30 days. Optional date range.",
+        "Body weight from workout check-ins and morning weigh-ins the athlete entered in the app (one shared trend), one reading per day (the latest that day), oldest first, with a smoothed trend " +
+        "(about 7-day moving average) and the trend change over 7 and 30 days. Optional date range. " +
+        "Muscle and fat are in get_body_composition.",
       inputSchema: z.object(rangeShape),
       annotations: { readOnlyHint: true },
     },
@@ -368,6 +404,39 @@ export function registerCoachTools(server: McpServer) {
       run(async () => {
         const { points, summary } = await bodyWeight({ from, to });
         return json({ summary, readings: points.map((p) => ({ date: p.day, kg: p.kg, trend_kg: round(p.trend) })) });
+      }),
+  );
+
+  server.registerTool(
+    "get_body_composition",
+    {
+      title: "Složení těla",
+      description:
+        "Body composition measurements the athlete entered in the app, oldest first: date, weight, skeletal muscle kg, " +
+        "body fat % and kg, body water kg, BMI and BMR (kcal); a missing value is null. Plus the latest values and the change of " +
+        "muscle and fat over 4 and 12 weeks. Use it to judge whether the athlete gains muscle rather than fat " +
+        "(together with get_body_weight for the daily weight trend). Optional date range. " +
+        COMPOSITION_NOTE,
+      inputSchema: z.object(rangeShape),
+      annotations: { readOnlyHint: true },
+    },
+    ({ from, to }) =>
+      run(async () => {
+        const { measurements, summary } = await bodyComposition({ from, to });
+        return json({
+          note: COMPOSITION_NOTE,
+          summary,
+          measurements: measurements.map((m) => ({
+            date: m.day,
+            weight_kg: m.kg,
+            skeletal_muscle_kg: m.muscleKg,
+            body_fat_pct: m.fatPct,
+            body_fat_kg: m.fatKg,
+            body_water_kg: m.waterKg,
+            bmi: m.bmi,
+            bmr_kcal: m.bmrKcal,
+          })),
+        });
       }),
   );
 

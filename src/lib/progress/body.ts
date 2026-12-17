@@ -40,3 +40,31 @@ export function trendChange(points: SmoothedPoint[], days: number): number | nul
   const base = [...points].reverse().find((p) => daysBetween(p.day, last.day) >= days);
   return base ? last.trend - base.trend : null;
 }
+
+/** One morning measurement (Profil), composition values optional. */
+export type BodyMeasurement = {
+  day: string;
+  measuredAt: string;
+  kg: number;
+  muscleKg: number | null;
+  fatPct: number | null;
+  fatKg: number | null;
+  waterKg: number | null;
+  bmi: number | null;
+  bmrKcal: number | null;
+};
+
+export type CompositionKey = "muscleKg" | "fatPct" | "fatKg" | "waterKg" | "bmi" | "bmrKcal";
+
+/** Days with a value for `key`, oldest first. */
+export function compositionSeries(list: BodyMeasurement[], key: CompositionKey): WeightPoint[] {
+  return list.flatMap((m) => (m[key] === null ? [] : [{ day: m.day, kg: m[key] }]));
+}
+
+/** Change between the last value and the latest one at least `days` older (null when there is none). */
+export function seriesChange(points: WeightPoint[], days: number): number | null {
+  const last = points.at(-1);
+  if (!last) return null;
+  const base = [...points].reverse().find((p) => daysBetween(p.day, last.day) >= days);
+  return base ? last.kg - base.kg : null;
+}

@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { BodyComposition } from "@/components/progress/body-composition";
 import { BodyWeight } from "@/components/progress/body-weight";
 import { VolumeStats } from "@/components/progress/volume-stats";
 import { WeeklySets } from "@/components/progress/weekly-sets";
 import { getCatalog } from "@/lib/data/exercises";
-import { getBodyWeights, getProgressSets } from "@/lib/data/progress";
+import { getBodyMeasurements, getBodyWeights, getProgressSets } from "@/lib/data/progress";
 import { MUSCLE_GROUPS } from "@/lib/exercises/catalog";
-import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
+import { smoothWeights, trendChange, weightsByDay, type BodyMeasurement } from "@/lib/progress/body";
 import { shortDay } from "@/lib/progress/dates";
 import { weeklySets } from "@/lib/progress/weekly";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
@@ -33,9 +34,10 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   const period = parsePeriod(query.obdobi);
   const focus = parseGroup(query.partie);
 
-  const [sets, weights, catalog] = await Promise.all([
+  const [sets, weights, measurements, catalog] = await Promise.all([
     getProgressSets(),
     tab === "statistiky" ? getBodyWeights() : null,
+    tab === "statistiky" ? getBodyMeasurements() : null,
     getCatalog(),
   ]);
   const groupOf = new Map(catalog.ok ? catalog.value.map((e) => [e.code, e.muscleGroup]) : []);
@@ -80,6 +82,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
           stats={volumeStats(sets.value, (code) => groupOf.get(code), period)}
           weekly={sets.value.length ? weeklySets(sets.value, (code) => groupOf.get(code)) : null}
           weights={weights?.ok ? weights.value : []}
+          measurements={measurements?.ok ? measurements.value : []}
           focus={focus}
           href={href}
         />
@@ -92,12 +95,14 @@ function Stats({
   stats,
   weekly,
   weights,
+  measurements,
   focus,
   href,
 }: {
   stats: ReturnType<typeof volumeStats>;
   weekly: ReturnType<typeof weeklySets> | null;
   weights: { startedAt: string; kg: number }[];
+  measurements: BodyMeasurement[];
   focus: GroupKey | null;
   href: (q: { obdobi?: PeriodKey; partie?: GroupKey | null }) => string;
 }) {
@@ -107,6 +112,7 @@ function Stats({
       <VolumeStats data={stats} focus={focus} href={href} />
       {weekly ? <WeeklySets data={weekly} /> : null}
       <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />
+      <BodyComposition measurements={measurements} />
     </div>
   );
 }
