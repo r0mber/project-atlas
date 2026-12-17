@@ -62,7 +62,7 @@ export function primeAudio() {
   }
 }
 
-function beep() {
+export function beep() {
   if (!audio) return;
   const start = audio.currentTime;
   [0, 0.25].forEach((offset) => {

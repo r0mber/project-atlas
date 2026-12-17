@@ -1,13 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { ChevronRight, Minus, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { ExerciseFields, emptyDraft, type ExerciseDraft } from "@/components/exercise-fields";
 import { createExercise } from "@/app/(app)/cviky/actions";
-import { EQUIPMENT, MUSCLE_GROUPS, searchCatalog, type CatalogExercise } from "@/lib/exercises/catalog";
+import {
+  EQUIPMENT,
+  MUSCLE_GROUPS,
+  searchCatalog,
+  type CatalogExercise,
+  type MuscleGroup,
+} from "@/lib/exercises/catalog";
 import type { PlannedExercise } from "@/lib/schemas/plan";
 import type { SessionExercise } from "@/lib/workout/types";
 import { fmtNum, parseNum } from "./format";
@@ -73,16 +79,37 @@ export function ReplaceSheet({
   );
   // Same muscle group as the exercise being replaced: recommended on top.
   const group = catalog.find((e) => e.id === excludeId)?.muscleGroup;
-  const recommended = group ? options.filter((e) => e.muscleGroup === group) : [];
-  const showSections = !query.trim() && recommended.length > 0;
-  const list = showSections
-    ? options
-    : group
-      ? [...recommended, ...options.filter((e) => e.muscleGroup !== group)]
-      : options;
+  const [groupFilter, setGroupFilter] = useState<MuscleGroup | null>(null);
+  const searching = query.trim() !== "";
+  // Muscle groups that have something to pick, in the catalog's order (recommended first).
+  const groups = useMemo(() => {
+    const present = new Set(options.map((e) => e.muscleGroup));
+    const ordered = (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).filter((g) => present.has(g));
+    return group && present.has(group) ? [group, ...ordered.filter((g) => g !== group)] : ordered;
+  }, [options, group]);
+  const filter = groupFilter && groups.includes(groupFilter) ? groupFilter : null;
+  const byName = (a: CatalogExercise, b: CatalogExercise) => a.name.localeCompare(b.name, "cs");
+  // Browsing (no search, no chip): one section per muscle group. Searching: one flat list.
+  const sections: { key: string; label: string; items: CatalogExercise[]; recommended?: boolean }[] = searching
+    ? [
+        {
+          key: "search",
+          label: "",
+          items: (filter ? options.filter((e) => e.muscleGroup === filter) : options)
+            .slice()
+            .sort((a, b) => Number(b.muscleGroup === group) - Number(a.muscleGroup === group))
+            .slice(0, 60),
+        },
+      ]
+    : (filter ? [filter] : groups).map((g) => ({
+        key: g,
+        label: g === group && !filter ? `Doporučené · ${MUSCLE_GROUPS[g]}` : MUSCLE_GROUPS[g],
+        items: options.filter((e) => e.muscleGroup === g).sort(byName),
+        recommended: g === group,
+      }));
 
-  const optionButton = (e: CatalogExercise, section = "") => (
-    <li key={section + e.id}>
+  const optionButton = (e: CatalogExercise) => (
+    <li key={e.id}>
       <button
         type="button"
         onClick={() => setSelected(e)}
@@ -188,20 +215,50 @@ export function ReplaceSheet({
               autoFocus={addMode}
             />
           </div>
+          {groups.length > 1 ? (
+            <div
+              data-no-swipe
+              className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+              role="radiogroup"
+              aria-label="Partie"
+            >
+              {[null, ...groups].map((g) => (
+                <button
+                  key={g ?? "all"}
+                  type="button"
+                  role="radio"
+                  aria-checked={filter === g}
+                  onClick={() => setGroupFilter(g)}
+                  className={cn(
+                    "h-11 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors",
+                    filter === g ? "bg-brand-gradient text-primary-foreground" : "bg-secondary text-muted-foreground",
+                  )}
+                >
+                  {g ? MUSCLE_GROUPS[g] : "Vše"}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <ul className="flex max-h-[42dvh] flex-col gap-1 overflow-y-auto">
-            {showSections ? (
-              <>
-                <li className="px-1 pt-1 text-xs font-semibold tracking-widest text-primary uppercase">
-                  Doporučené · {MUSCLE_GROUPS[group!]}
-                </li>
-                {recommended.slice(0, 20).map((e) => optionButton(e, "rec-"))}
-                <li className="px-1 pt-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-                  Celý číselník
-                </li>
-              </>
+            {sections.map((section) => (
+              <Fragment key={section.key}>
+                {section.label ? (
+                  <li
+                    className={cn(
+                      "sticky top-0 z-10 bg-card px-1 pt-3 pb-1 text-xs font-semibold tracking-widest uppercase first:pt-1",
+                      section.recommended ? "text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {section.label}
+                    <span className="ml-1.5 font-normal tracking-normal normal-case">{section.items.length}</span>
+                  </li>
+                ) : null}
+                {section.items.map((e) => optionButton(e))}
+              </Fragment>
+            ))}
+            {!sections.some((s) => s.items.length) ? (
+              <li className="px-1 text-sm text-muted-foreground">Nic nenalezeno.</li>
             ) : null}
-            {list.slice(0, 60).map((e) => optionButton(e))}
-            {!options.length ? <li className="px-1 text-sm text-muted-foreground">Nic nenalezeno.</li> : null}
           </ul>
           <Button
             variant="secondary"
@@ -329,3 +386,4 @@ export function ReplaceSheet({
     </Sheet>
   );
 }
+

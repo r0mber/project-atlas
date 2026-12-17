@@ -1094,6 +1094,7 @@ function NextSetEditor({
         initial={prefillDraft(exercise, sets, plannedIndex)}
         timed={timed}
         perSide={exercise.plan.per_side ?? false}
+        holdTimer
         submitLabel="Potvrdit sérii"
         onSubmit={onSubmit}
         onCancel={onCancel}
