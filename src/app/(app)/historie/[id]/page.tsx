@@ -28,7 +28,7 @@ import { ExportPanel } from "./export-panel";
 import { SummaryView } from "./summary-view";
 import { getGame } from "@/lib/data/game";
 import { protocolGame } from "@/lib/game/engine";
-import { XpCard } from "@/components/game/xp-card";
+import { SessionGamePage } from "./game-page";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
 
@@ -78,6 +78,14 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         })
       : null;
   const json = JSON.stringify(protocol, null, 2);
+  const gamePage = query.stranka === "xp" && !!sessionGame && !!state;
+  const tabHref = (xp: boolean) => {
+    const q = new URLSearchParams();
+    if (query.hotovo) q.set("hotovo", "1");
+    if (xp) q.set("stranka", "xp");
+    const s = q.toString();
+    return `/historie/${session.id}${s ? `?${s}` : ""}`;
+  };
   const text = protocolToText(protocol);
 
   return (
@@ -108,9 +116,43 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           </p>
         ) : null}
 
-        {sessionGame ? <XpCard game={sessionGame} latest={latest} /> : null}
+        {sessionGame ? (
+          <nav aria-label="Stránky souhrnu" className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1">
+            <Link
+              href={tabHref(false)}
+              replace
+              scroll={false}
+              aria-current={!gamePage ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold",
+                !gamePage ? "bg-brand-gradient text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              Vysvědčení
+            </Link>
+            <Link
+              href={tabHref(true)}
+              replace
+              scroll={false}
+              aria-current={gamePage ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold",
+                gamePage ? "bg-brand-gradient text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              XP a postup
+              <span className={cn("rounded-full px-1.5 text-xs", gamePage ? "bg-black/15" : "bg-primary/15 text-primary")}>
+                +{sessionGame.xp.total}
+              </span>
+            </Link>
+          </nav>
+        ) : null}
         {!game.ok ? <ErrorBox text={game.error} /> : null}
 
+        {gamePage && sessionGame && state ? (
+          <SessionGamePage state={state} game={sessionGame} latest={latest} />
+        ) : (
+        <>
         {summary ? (
           <SummaryView summary={summary} />
         ) : (
@@ -146,6 +188,8 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         </p>
 
         <DeleteWorkout id={session.id} />
+        </>
+        )}
       </div>
     </>
   );
