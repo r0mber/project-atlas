@@ -1,0 +1,582 @@
+import "server-only";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { getCatalog } from "@/lib/data/exercises";
+import { describeDbError, getQueue } from "@/lib/data/planned-workouts";
+import { getBodyWeights, getProgressSets, getRecordBook } from "@/lib/data/progress";
+import { queuePlan, updateQueuedWorkout } from "@/lib/data/queue-plan";
+import {
+  describeSessionError,
+  getActiveSession,
+  getCoachReview,
+  getDaysSinceLast,
+  getFinishedSessions,
+  getSession,
+} from "@/lib/data/workout-sessions";
+import { MUSCLE_GROUPS, matchByName, normalizeName, type MuscleGroup } from "@/lib/exercises/catalog";
+import { describeCatalogError } from "@/lib/data/exercises";
+import { newExerciseSchema } from "@/lib/schemas/plan";
+import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
+import { addDays, daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
+import { exerciseMode, exerciseOverviews, personalRecords, sessionPoints, type ProgressSet } from "@/lib/progress/stats";
+import { weeklySets } from "@/lib/progress/weekly";
+import { buildProtocol } from "@/lib/workout/protocol";
+import { sessionRecords } from "@/lib/workout/records";
+
+/**
+ * Tools for the AI coach (a Claude project connected as a custom connector).
+ * Read tools return JSON in the same shapes the coach knows from docs/trainer/atlas-format.md.
+ * Writes: the queue (add, replace, edit one, take one off), new catalog exercises, the coach's review of a
+ * workout and per-exercise notes. Nothing is ever deleted.
+ */
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+const json = (value: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(value, null, 2) }] });
+const fail = (message: string): ToolResult => ({ content: [{ type: "text", text: message }], isError: true });
+const unwrap = <T,>(r: Result<T>) => {
+  if (!r.ok) throw new ToolError(r.error);
+  return r.value;
+};
+const queueItems = (r: Awaited<ReturnType<typeof getQueue>>) => {
+  if (!r.ok) throw new ToolError(r.error);
+  return r.items;
+};
+class ToolError extends Error {}
+
+/** Unknown column: migration 20261221000000_coach_notes.sql has not been run yet. */
+const noteError = (error: { code?: string; message: string }, fallback: (e: typeof error) => string) =>
+  error.code === "42703" || error.code === "PGRST204"
+    ? "Atlas needs a database update first: the athlete must run migration 20261221000000_coach_notes.sql."
+    : fallback(error);
+
+/** Runs a tool body, turning data-layer errors into a readable tool error. */
+async function run(fn: () => Promise<ToolResult>): Promise<ToolResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof ToolError) return fail(e.message);
+    console.error("MCP tool failed", e);
+    return fail("Atlas: unexpected server error.");
+  }
+}
+
+const round = (v: number, digits = 1) => Math.round(v * 10 ** digits) / 10 ** digits;
+const durationMin = (start: string, end: string) => Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60000));
+
+/** Optional date range (Europe/Prague calendar days, both inclusive). */
+const day = z.iso.date();
+const rangeShape = {
+  from: day.optional().describe("First day, YYYY-MM-DD (Europe/Prague), inclusive."),
+  to: day.optional().describe("Last day, YYYY-MM-DD (Europe/Prague), inclusive."),
+};
+type Range = { from?: string; to?: string };
+const inRange = (d: string, r: Range) => (!r.from || d >= r.from) && (!r.to || d <= r.to);
+/** UTC bounds a bit wider than the Prague days; results are filtered by pragueDay afterwards. */
+const dbRange = (r: Range) => ({
+  from: r.from ? `${addDays(r.from, -1)}T00:00:00Z` : undefined,
+  to: r.to ? `${addDays(r.to, 2)}T00:00:00Z` : undefined,
+});
+
+async function finishedIn(r: Range, limit: number) {
+  const list = unwrap(await getFinishedSessions(r.from || r.to ? 1000 : limit, dbRange(r)));
+  return list.filter((w) => inRange(pragueDay(w.startedAt), r)).slice(0, limit);
+}
+
+/** Last day each muscle group got work sets, newest first. */
+function lastByGroup(sets: ProgressSet[], groupOf: (code: string) => MuscleGroup | undefined, today: string) {
+  const last = new Map<MuscleGroup, string>();
+  for (const s of sets) {
+    if (s.kind === "warmup" || !s.code) continue;
+    const group = groupOf(s.code);
+    if (!group || group === "cardio") continue;
+    const d = pragueDay(s.startedAt);
+    if (!last.has(group) || last.get(group)! < d) last.set(group, d);
+  }
+  return [...last]
+    .sort((a, b) => b[1].localeCompare(a[1]))
+    .map(([group, d]) => ({ group, label: MUSCLE_GROUPS[group], last_date: d, days_ago: daysBetween(d, today) }));
+}
+
+async function protocolOf(id: string) {
+  const session = unwrap(await getSession(id));
+  if (!session || session.status !== "done") return null;
+  const [days, book, catalog, review] = await Promise.all([
+    getDaysSinceLast(session),
+    getRecordBook(session.startedAt),
+    getCatalog(),
+    getCoachReview(session.id),
+  ]);
+  const records =
+    book.ok && catalog.ok ? sessionRecords(session.exercises, session.sets, book.value, catalog.value) : undefined;
+  return {
+    workout_id: session.id,
+    ...buildProtocol(session, days.ok ? days.value : null, records),
+    coach_review: review?.text ?? null,
+  };
+}
+
+async function bodyWeight(r: Range = {}) {
+  const all = smoothWeights(weightsByDay(unwrap(await getBodyWeights())));
+  const points = all.filter((p) => inRange(p.day, r));
+  const last = points.at(-1);
+  return {
+    points,
+    summary: last
+      ? {
+          last_day: last.day,
+          last_kg: last.kg,
+          trend_kg: round(last.trend),
+          change_7d_kg: (() => { const c = trendChange(points, 7); return c === null ? null : round(c); })(),
+          change_30d_kg: (() => { const c = trendChange(points, 30); return c === null ? null : round(c); })(),
+        }
+      : null,
+  };
+}
+
+export function registerCoachTools(server: McpServer) {
+  server.registerTool(
+    "atlas_overview",
+    {
+      title: "Přehled",
+      description:
+        "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
+        "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
+        "when each muscle group was last trained, body weight trend and work sets per muscle group for the last 4 weeks.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(async () => {
+        const today = todayKey();
+        const [finished, queue, active, sets, catalog, weight] = await Promise.all([
+          getFinishedSessions(500),
+          getQueue(),
+          getActiveSession(),
+          getProgressSets(),
+          getCatalog(),
+          bodyWeight(),
+        ]);
+        const workouts = unwrap(finished);
+        const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
+        const groupOf = (code: string) => groupByCode.get(code);
+        const weekly = weeklySets(unwrap(sets), groupOf, 4, today);
+        const lastDay = workouts[0] ? pragueDay(workouts[0].startedAt) : null;
+        const days = workouts.map((w) => pragueDay(w.startedAt));
+        const running = unwrap(active);
+
+        return json({
+          today,
+          workouts_total: workouts.length,
+          days_since_last_workout: lastDay ? daysBetween(lastDay, today) : null,
+          workouts_last_7_days: days.filter((d) => daysBetween(d, today) < 7).length,
+          workouts_last_28_days: days.filter((d) => daysBetween(d, today) < 28).length,
+          recent_workouts: workouts.slice(0, 5).map((w) => ({
+            workout_id: w.id,
+            title: w.title,
+            date: pragueDay(w.startedAt),
+            duration_min: durationMin(w.startedAt, w.finishedAt),
+          })),
+          running_workout: running ? { workout_id: running.id, title: running.title, started_at: running.startedAt } : null,
+          queue: queueItems(queue).map((q, i) => ({ queue_id: q.id, order: i + 1, title: q.title, imported_at: q.importedAt })),
+          last_trained_by_muscle_group: lastByGroup(unwrap(sets), groupOf, today),
+          body_weight: weight.summary,
+          weekly_work_sets: {
+            note: "Work sets (no warm-ups, no skipped sets) per muscle group, by week starting Monday; last = this week.",
+            weeks: weekly.weeks,
+            groups: weekly.groups.map((g) => ({ group: g.group, label: g.label, sets: g.counts })),
+          },
+        });
+      }),
+  );
+
+  server.registerTool(
+    "list_workouts",
+    {
+      title: "Odcvičené tréninky",
+      description:
+        "Finished workouts, newest first: workout_id, title, date, start, end and duration. " +
+        "Optional date range. Use get_workout_protocol for detail.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(200).default(20).describe("How many workouts at most, default 20."),
+        ...rangeShape,
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ limit, from, to }) =>
+      run(async () => {
+        const workouts = await finishedIn({ from, to }, limit);
+        return json(
+          workouts.map((w) => ({
+            workout_id: w.id,
+            title: w.title,
+            date: pragueDay(w.startedAt),
+            started_at: w.startedAt,
+            finished_at: w.finishedAt,
+            duration_min: durationMin(w.startedAt, w.finishedAt),
+          })),
+        );
+      }),
+  );
+
+  server.registerTool(
+    "get_workout_protocol",
+    {
+      title: "Protokol tréninku",
+      description:
+        "Full protocol (atlas.protocol/v1, see atlas-format.md) of finished workouts: check-in, every set " +
+        "with planned vs. actual reps, kg, RPE, rest, issues, skips, pain, records, notes, plus your coach_review. " +
+        "Give workout_id for one workout, or from/to for all workouts in a range (at most 20, newest first). " +
+        "With neither, returns the latest workout.",
+      inputSchema: z.object({
+        workout_id: z.uuid().optional().describe("workout_id from list_workouts or atlas_overview."),
+        ...rangeShape,
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ workout_id, from, to }) =>
+      run(async () => {
+        if (workout_id) {
+          const protocol = await protocolOf(workout_id);
+          return protocol ? json(protocol) : fail("Finished workout not found.");
+        }
+        const ids = (await finishedIn({ from, to }, from || to ? 20 : 1)).map((w) => w.id);
+        if (!ids.length) return fail("No finished workout in this range.");
+        const protocols = [];
+        for (const id of ids) protocols.push(await protocolOf(id));
+        return json(from || to ? protocols.filter(Boolean) : protocols[0]);
+      }),
+  );
+
+  server.registerTool(
+    "get_exercise_progress",
+    {
+      title: "Progres cviku",
+      description:
+        "History of one exercise across finished workouts, oldest first: per workout the best set, max kg, " +
+        "estimated 1RM (Epley, 1-12 reps), volume (kg x reps), reps or hold time, the logged work sets, " +
+        "and personal records. Find the exercise by catalog code (exercise_id) or by name. Optional date range.",
+      inputSchema: z.object({
+        exercise_id: z.string().max(60).optional().describe("Catalog code, e.g. bench-press."),
+        name: z.string().max(120).optional().describe("Exercise name, used when the code is not known."),
+        last: z.number().int().min(1).max(200).default(20).describe("Only the last N workouts, default 20."),
+        ...rangeShape,
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ exercise_id, name, last, from, to }) =>
+      run(async () => {
+        if (!exercise_id && !name) return fail("Give exercise_id or name.");
+        const catalog = unwrap(await getCatalog());
+        const found = exercise_id
+          ? catalog.find((e) => e.code === exercise_id.trim())
+          : matchByName(catalog, name!);
+        const key = found ? found.code : `nazev:${name!.trim()}`;
+        const sets = unwrap(await getProgressSets()).filter((s) => s.key === key && inRange(pragueDay(s.startedAt), { from, to }));
+        if (!sets.length) return fail(`No logged sets for ${found ? found.code : name}.`);
+
+        const mode = exerciseMode(sets);
+        const points = sessionPoints(sets, mode);
+        const records = personalRecords(sets, mode, points);
+        const bySession = new Map<string, typeof sets>();
+        for (const s of sets) bySession.set(s.sessionId, [...(bySession.get(s.sessionId) ?? []), s]);
+
+        return json({
+          exercise_id: found?.code ?? null,
+          name: found?.name ?? sets[0].exercise,
+          muscle_group: found?.muscleGroup ?? null,
+          mode,
+          workouts_total: points.length,
+          records,
+          workouts: points.slice(-last).map((p) => ({
+            workout_id: p.sessionId,
+            date: p.day,
+            top_set: p.top,
+            values: Object.fromEntries(Object.entries(p.values).map(([k, v]) => [k, round(v!)])),
+            new_records: p.records,
+            sets: (bySession.get(p.sessionId) ?? []).map((s) => ({
+              kind: s.kind,
+              reps: s.reps,
+              weight_kg: s.weightKg,
+              duration_s: s.durationS,
+            })),
+          })),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "get_catalog",
+    {
+      title: "Číselník cviků",
+      description:
+        "The exercise catalog (číselník): exercise_id (code), name, type, muscle_group, equipment, aliases, archived, " +
+        "plus how often and when each was last done with its best value. Plans must use these codes; " +
+        "a brand-new exercise goes into the plan's new_exercises.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(async () => {
+        const [catalog, sets] = await Promise.all([getCatalog(), getProgressSets()]);
+        const stats = new Map(exerciseOverviews(unwrap(sets)).map((o) => [o.key, o]));
+        return json(
+          unwrap(catalog).map((e) => {
+            const o = stats.get(e.code);
+            return {
+              exercise_id: e.code,
+              name: e.name,
+              type: e.type,
+              muscle_group: e.muscleGroup,
+              equipment: e.equipment,
+              aliases: e.aliases.length ? e.aliases : undefined,
+              archived: e.archived || undefined,
+              coach_note: e.coachNote || undefined,
+              workouts_done: o?.sessions ?? 0,
+              last_done: o?.lastDay ?? null,
+              best: o?.headline ? { metric: o.headline.metric, value: round(o.headline.value) } : null,
+            };
+          }),
+        );
+      }),
+  );
+
+  server.registerTool(
+    "get_body_weight",
+    {
+      title: "Tělesná váha",
+      description:
+        "Body weight from workout check-ins, one reading per day, oldest first, with a smoothed trend " +
+        "(about 7-day moving average) and the trend change over 7 and 30 days. Optional date range.",
+      inputSchema: z.object(rangeShape),
+      annotations: { readOnlyHint: true },
+    },
+    ({ from, to }) =>
+      run(async () => {
+        const { points, summary } = await bodyWeight({ from, to });
+        return json({ summary, readings: points.map((p) => ({ date: p.day, kg: p.kg, trend_kg: round(p.trend) })) });
+      }),
+  );
+
+  server.registerTool(
+    "get_queue",
+    {
+      title: "Fronta tréninků",
+      description: "Planned workouts waiting in the queue, in order (first = next), each with its full plan JSON.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      run(async () => {
+        const queue = queueItems(await getQueue());
+        return json(
+          queue.map((q, i) => ({
+            queue_id: q.id,
+            order: i + 1,
+            title: q.title,
+            trainer_note: q.trainerNote,
+            imported_at: q.importedAt,
+            workout: q.workout,
+          })),
+        );
+      }),
+  );
+
+  server.registerTool(
+    "queue_workouts",
+    {
+      title: "Přidat tréninky do fronty",
+      description:
+        "Adds the workouts of a plan (atlas.plan/v1 exactly as in atlas-format.md) to the end of the queue. " +
+        "Every exercise must use a catalog exercise_id; new exercises go in new_exercises and are added to the catalog. " +
+        "mode 'replace' first takes all queued workouts off the queue (kept in history as skipped, not deleted). " +
+        "Validation errors come back as text: fix the plan and call again. Confirm with the athlete before 'replace'.",
+      inputSchema: z.object({
+        plan: z
+          .union([z.string(), z.record(z.string(), z.unknown())])
+          .describe("The plan object (atlas.plan/v1), or the same as a JSON string."),
+        mode: z.enum(["append", "replace"]).default("append"),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    ({ plan, mode }) =>
+      run(async () => {
+        const result = await queuePlan(typeof plan === "string" ? plan : JSON.stringify(plan), mode);
+        if (!result.ok) return fail(`Plan rejected:\n- ${result.errors.join("\n- ")}`);
+        return json({
+          queued: result.queued.map((q) => ({ queue_id: q.id, title: q.title })),
+          new_exercises_added: result.newExercises,
+          taken_off_queue: result.replaced,
+        });
+      }),
+  );
+
+  server.registerTool(
+    "remove_from_queue",
+    {
+      title: "Odebrat z fronty",
+      description: "Takes one planned workout off the queue (kept in history as skipped, not deleted).",
+      inputSchema: z.object({ queue_id: z.uuid().describe("queue_id from get_queue or atlas_overview.") }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ queue_id }) =>
+      run(async () => {
+        const { supabase, user } = await db();
+        const { data, error } = await supabase
+          .from("planned_workouts")
+          .update({ status: "skipped" })
+          .eq("id", queue_id)
+          .eq("user_id", user.id)
+          .eq("status", "queued")
+          .select("id, title");
+        if (error) return fail(describeDbError(error));
+        if (!data?.length) return fail("No queued workout with this queue_id.");
+        return json({ removed: { queue_id: data[0].id, title: data[0].title } });
+      }),
+  );
+
+  server.registerTool(
+    "get_weekly_volume",
+    {
+      title: "Týdenní objem",
+      description:
+        "Work sets (no warm-ups, no skipped sets) per muscle group per week (weeks start on Monday), " +
+        "plus finished workouts per week. Up to 26 weeks back from `to` (default today).",
+      inputSchema: z.object({
+        weeks: z.number().int().min(1).max(26).default(8),
+        to: day.optional().describe("Week containing this day is the last one, YYYY-MM-DD. Default today."),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ weeks, to }) =>
+      run(async () => {
+        const end = to ?? todayKey();
+        const [sets, catalog] = await Promise.all([getProgressSets(), getCatalog()]);
+        const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
+        const weekly = weeklySets(unwrap(sets), (code) => groupByCode.get(code), weeks, end);
+        const workouts = await finishedIn({ from: weekly.weeks[0], to: addDays(weekly.weeks.at(-1)!, 6) }, 1000);
+        const perWeek = weekly.weeks.map(
+          (start) => workouts.filter((w) => inRange(pragueDay(w.startedAt), { from: start, to: addDays(start, 6) })).length,
+        );
+        return json({
+          weeks: weekly.weeks,
+          workouts: perWeek,
+          groups: weekly.groups.map((g) => ({ group: g.group, label: g.label, sets: g.counts })),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "update_queued_workout",
+    {
+      title: "Upravit trénink ve frontě",
+      description:
+        "Replaces the plan of ONE queued workout (one item of atlas.plan/v1 `workouts`, same rules as a plan), " +
+        "e.g. to adapt it to pain. Other queued workouts stay as they are. Exercises must already be in the catalog " +
+        "(add new ones with add_exercise first). Show the change to the athlete and get their OK before calling.",
+      inputSchema: z.object({
+        queue_id: z.uuid().describe("queue_id from get_queue."),
+        workout: z
+          .union([z.string(), z.record(z.string(), z.unknown())])
+          .describe("The whole new workout object (title, exercises, ...), or the same as a JSON string."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ queue_id, workout }) =>
+      run(async () => {
+        const result = await updateQueuedWorkout(queue_id, typeof workout === "string" ? workout : JSON.stringify(workout));
+        if (!result.ok) return fail(`Workout rejected:\n- ${result.errors.join("\n- ")}`);
+        return json({ updated: { queue_id, title: result.title } });
+      }),
+  );
+
+  server.registerTool(
+    "add_exercise",
+    {
+      title: "Přidat cvik do číselníku",
+      description:
+        "Adds a new exercise to the catalog. Never changes or removes existing ones: fails when the code or the " +
+        "name is already there (then use the existing exercise_id).",
+      inputSchema: newExerciseSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    (exercise) =>
+      run(async () => {
+        const { supabase, user } = await db();
+        const catalog = unwrap(await getCatalog());
+        const sameCode = catalog.find((e) => e.code === exercise.exercise_id);
+        if (sameCode) return fail(`exercise_id ${sameCode.code} already exists (${sameCode.name}).`);
+        const sameName = matchByName(catalog, exercise.name) ?? catalog.find((e) => normalizeName(e.name) === normalizeName(exercise.name));
+        if (sameName) return fail(`"${exercise.name}" already exists as ${sameName.code}.`);
+        const { error } = await supabase.from("exercises").insert({
+          user_id: user.id,
+          code: exercise.exercise_id,
+          name: exercise.name,
+          type: exercise.type,
+          muscle_group: exercise.muscle_group,
+          equipment: exercise.equipment,
+        });
+        if (error) return fail(describeCatalogError(error));
+        return json({ added: exercise });
+      }),
+  );
+
+  server.registerTool(
+    "set_workout_review",
+    {
+      title: "Zapsat hodnocení tréninku",
+      description:
+        "Writes your evaluation of a finished workout; the athlete sees it in the app on the workout summary. " +
+        "Plain text in Czech, short. Calling again replaces your previous review of that workout.",
+      inputSchema: z.object({
+        workout_id: z.uuid(),
+        review: z.string().trim().min(1).max(4000),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ workout_id, review }) =>
+      run(async () => {
+        const { supabase, user } = await db();
+        const { data, error } = await supabase
+          .from("workout_sessions")
+          .update({ coach_review: review, coach_review_at: new Date().toISOString() })
+          .eq("id", workout_id)
+          .eq("user_id", user.id)
+          .eq("status", "done")
+          .select("id, title");
+        if (error) return fail(noteError(error, describeSessionError));
+        if (!data?.length) return fail("Finished workout not found.");
+        return json({ saved: { workout_id, title: data[0].title } });
+      }),
+  );
+
+  server.registerTool(
+    "set_exercise_note",
+    {
+      title: "Poznámka k cviku",
+      description:
+        "Sets a standing technique cue for a catalog exercise (e.g. \"upažování lehce a čistě\"), shown every time " +
+        "the athlete does it in workout mode. Short, Czech. An empty note removes it.",
+      inputSchema: z.object({
+        exercise_id: z.string().max(60).describe("Catalog code."),
+        note: z.string().trim().max(500),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ exercise_id, note }) =>
+      run(async () => {
+        const { supabase, user } = await db();
+        const { data, error } = await supabase
+          .from("exercises")
+          .update({ coach_note: note || null })
+          .eq("code", exercise_id.trim())
+          .eq("user_id", user.id)
+          .select("code, name");
+        if (error) return fail(noteError(error, describeCatalogError));
+        if (!data?.length) return fail(`No exercise with exercise_id ${exercise_id}.`);
+        return json({ saved: { exercise_id: data[0].code, name: data[0].name, note: note || null } });
+      }),
+  );
+}

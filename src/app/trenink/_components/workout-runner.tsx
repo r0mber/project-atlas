@@ -11,6 +11,7 @@ import {
   CloudOff,
   Flag,
   ListChecks,
+  MessageSquareQuote,
   Plus,
   Replace,
   SkipForward,
@@ -552,6 +553,7 @@ export function WorkoutRunner({
             {displayName(current)}
           </h1>
           <ExerciseMeta exercise={current} />
+          <CoachNote exercise={current} catalog={catalog} />
         </div>
 
         {lastTimes ? (
@@ -804,6 +806,22 @@ function remainingPlanned(ex: SessionExercise, sets: SessionSet[]) {
   if (ex.plan.type !== "strength") return 0;
   const covered = new Set(setsOf(sets, ex.id).map((s) => s.plannedIndex));
   return ex.plan.sets.filter((_, i) => !covered.has(i)).length;
+}
+
+/** The coach's standing cue for the exercise being done (the replacement when replaced). */
+function CoachNote({ exercise, catalog }: { exercise: SessionExercise; catalog: CatalogExercise[] }) {
+  const ref = exercise.replacedWith ? exercise.replacedExercise : exercise.exercise;
+  const note = ref ? catalog.find((e) => e.id === ref.id)?.coachNote : null;
+  if (!note) return null;
+  return (
+    <p className="mt-1.5 flex gap-2 rounded-xl bg-primary/10 px-3 py-2.5 text-sm leading-relaxed">
+      <MessageSquareQuote className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+      <span>
+        <span className="sr-only">Poznámka trenéra: </span>
+        {note}
+      </span>
+    </p>
+  );
 }
 
 function ExerciseMeta({ exercise }: { exercise: SessionExercise }) {

@@ -1,6 +1,5 @@
 import "server-only";
-import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { db } from "@/lib/db";
 import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
 import { SET_ISSUES, SKIP_REASONS, type SetIssue, type SkipReason } from "@/lib/schemas/protocol";
 import { matchByName } from "@/lib/exercises/catalog";
@@ -33,8 +32,7 @@ const num = (value: unknown) => (value === null || value === undefined ? null : 
 
 /** Loads a session with its exercises and sets. `id` null = the running one. */
 async function loadSession(id: string | null): Promise<Result<WorkoutSession | null>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
 
   let query = supabase.from("workout_sessions").select(SESSION_COLUMNS);
   query = id ? query.eq("id", id) : query.eq("status", "in_progress");
@@ -152,15 +150,18 @@ export function getSession(id: string) {
 export type FinishedSession = { id: string; title: string; startedAt: string; finishedAt: string };
 
 /** Finished workouts, newest first (history list). */
-export async function getFinishedSessions(limit = 50): Promise<Result<FinishedSession[]>> {
-  await requireUser();
-  const supabase = await createClient();
-  const { data, error } = await supabase
+export async function getFinishedSessions(
+  limit = 50,
+  range?: { from?: string; to?: string },
+): Promise<Result<FinishedSession[]>> {
+  const { supabase } = await db();
+  let query = supabase
     .from("workout_sessions")
     .select("id, title, started_at, finished_at")
-    .eq("status", "done")
-    .order("started_at", { ascending: false })
-    .limit(limit);
+    .eq("status", "done");
+  if (range?.from) query = query.gte("started_at", range.from);
+  if (range?.to) query = query.lt("started_at", range.to);
+  const { data, error } = await query.order("started_at", { ascending: false }).limit(limit);
   if (error) return { ok: false, error: describeSessionError(error) };
   return {
     ok: true,
@@ -175,8 +176,7 @@ export async function getFinishedSessions(limit = 50): Promise<Result<FinishedSe
 
 /** Calendar days (Prague) between the previous finished workout and this one; null = first workout. */
 export async function getDaysSinceLast(session: WorkoutSession): Promise<Result<number | null>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
   const { data, error } = await supabase
     .from("workout_sessions")
     .select("started_at")
@@ -197,8 +197,7 @@ export type SessionStats = { lastFinishedAt: string | null; thisMonth: number };
 
 /** Numbers for the home screen: last finished workout and workouts this month (Prague time). */
 export async function getSessionStats(): Promise<Result<SessionStats>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
 
   const now = new Date();
   const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit" })
@@ -234,4 +233,18 @@ function pragueOffset(date: Date) {
     .find((p) => p.type === "timeZoneName")?.value;
   const match = part?.match(/GMT([+-]\d{2}:\d{2})/);
   return match ? match[1] : "+01:00";
+}
+
+export type CoachReview = { text: string; writtenAt: string | null };
+
+/** The coach's evaluation of a workout; null when there is none (or the column is not there yet). */
+export async function getCoachReview(id: string): Promise<CoachReview | null> {
+  const { supabase } = await db();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("coach_review, coach_review_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data?.coach_review) return null;
+  return { text: data.coach_review, writtenAt: data.coach_review_at };
 }

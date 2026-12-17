@@ -1,6 +1,5 @@
 import "server-only";
-import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { db } from "@/lib/db";
 import type { ProgressSet } from "@/lib/progress/stats";
 import { matchByName, type CatalogExercise } from "@/lib/exercises/catalog";
 import { exerciseKey, type LastSet, type LastTimes } from "@/lib/workout/last-time";
@@ -57,8 +56,7 @@ function identify(
 
 /** All logged strength sets of finished workouts (no skipped sets, skipped or cardio exercises). */
 export async function getProgressSets(): Promise<Result<ProgressSet[]>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
 
   const loaded = await getCatalog();
   if (!loaded.ok) return loaded;
@@ -108,8 +106,7 @@ export type WorkoutDay = { id: string; title: string; startedAt: string };
 
 /** Every finished workout (for the calendar and frequency), oldest first. */
 export async function getWorkoutDays(): Promise<Result<WorkoutDay[]>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
 
   const out: WorkoutDay[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -150,8 +147,7 @@ type LastCardioRow = ExerciseRow & {
  * (logged sets without skipped ones, or the cardio result). Keyed by exerciseKey().
  */
 export async function getLastTimes(): Promise<Result<LastTimes>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
 
   const loaded = await getCatalog();
   if (!loaded.ok) return loaded;
@@ -259,8 +255,7 @@ export async function getRecordBook(before?: string): Promise<Result<RecordBook>
 
 /** Body weight from the check-ins of finished workouts, oldest first. */
 export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: number }[]>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
   const out: { startedAt: string; kg: number }[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase

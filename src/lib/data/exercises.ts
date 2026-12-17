@@ -1,6 +1,5 @@
 import "server-only";
-import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { db } from "@/lib/db";
 import type { CatalogExercise, Equipment, ExerciseType, MuscleGroup } from "@/lib/exercises/catalog";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -42,8 +41,22 @@ export function toCatalogExercise(row: Row): CatalogExercise {
 
 /** The whole catalog including archived exercises (history still points to them), sorted by name. */
 export async function getCatalog(): Promise<Result<CatalogExercise[]>> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
+  const withNote = await supabase
+    .from("exercises")
+    .select(`${CATALOG_COLUMNS}, coach_note`)
+    .order("name")
+    .limit(2000);
+  if (!withNote.error) {
+    return {
+      ok: true,
+      value: (withNote.data ?? []).map((r) => ({
+        ...toCatalogExercise(r as Row),
+        coachNote: (r as { coach_note: string | null }).coach_note,
+      })),
+    };
+  }
+  // Without the coach_note column (migration 20261221000000 not run yet) the catalog still works.
   const { data, error } = await supabase.from("exercises").select(CATALOG_COLUMNS).order("name").limit(2000);
   if (error) return { ok: false, error: describeCatalogError(error) };
   return { ok: true, value: (data ?? []).map((r) => toCatalogExercise(r as Row)) };

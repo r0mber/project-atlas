@@ -17,7 +17,8 @@ Postup:
 2. Do instrukcí vlož obsah `instrukce.md`.
 3. Do znalostí nahraj čtyři soubory výše.
 4. Začni konverzaci „Ahoj, pojďme začít“. Trenér udělá vstupní pohovor a shrne tvůj profil. Shrnutí ulož do znalostí projektu jako další soubor.
-5. Dál pro každý trénink nová konverzace: vložíš protokol z Atlasu, domluvíte se, dostaneš JSON a vložíš ho v Atlasu přes **Import**.
+5. Připoj konektor **Atlas** (návod v `docs/features/11-napojeni-coache.md`, sekce Nastavení) a zapni ho v projektu. Trenér pak protokoly čte a plány zapisuje sám.
+6. Bez konektoru: pro každý trénink vložíš protokol z Atlasu, domluvíte se, dostaneš JSON a vložíš ho v Atlasu přes **Import**.
 
 Instrukce záměrně neříkají, jak trénovat. To je práce trenéra. Obsahují jen vstupní pohovor a pravidla předávání dat.
 

@@ -36,6 +36,7 @@ GitHub (repo, PR) ← Claude Code píše kód
 - `requireUser()` v `src/lib/auth.ts` je druhá kontrola přímo u dat (Data Access Layer).
 - Login (`src/app/login`) přihlásí jen e-mail z allowlistu a jinak vrací vždy stejnou chybu.
 - RLS v databázi je poslední pojistka: i s veřejným klíčem nikdo nevidí cizí řádky.
+- Výjimka: `/api/mcp` (napojení coache, `docs/features/11-napojeni-coache.md`) je mimo proxy, chrání ho token `ATLAS_MCP_TOKEN` a do DB jde secret klíčem. Data layer bere klienta přes `db()` (`src/lib/db.ts`).
 
 ## Proměnné prostředí
 | Název | Kde v Supabase | Poznámka |
@@ -43,6 +44,8 @@ GitHub (repo, PR) ← Claude Code píše kód
 | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → Data API → Project URL | veřejná |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → Publishable key (`sb_publishable_…`), případně starší `anon` klíč | veřejná, chrání ji RLS |
 | `ALLOWED_EMAILS` | tvůj e-mail | čárkou oddělený seznam, jen na serveru |
+| `SUPABASE_SECRET_KEY` | Project Settings → API Keys → Secret keys (`sb_secret_…`) | jen server a jen Production, pro MCP coache |
+| `ATLAS_MCP_TOKEN` | vymyslíš (40+ náhodných znaků) | jen Production, token konektoru coache |
 
 `NEXT_PUBLIC_*` se vkládají do kódu při buildu, takže po změně ve Vercelu je potřeba nový deploy.
 
