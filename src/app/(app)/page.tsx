@@ -332,7 +332,16 @@ function MuscleGroups({ stats }: { stats: DashboardStats }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Pracovní série bez rozcviček a vynechaných.</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Pracovní série bez rozcviček a vynechaných.</p>
+        <Link
+          href="/progres?tab=statistiky"
+          className="flex h-11 shrink-0 items-center gap-0.5 text-sm font-semibold text-primary"
+        >
+          Statistiky
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
     </section>
   );
 }

@@ -3,40 +3,110 @@ import Link from "next/link";
 import { ChevronRight, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { BodyWeight } from "@/components/progress/body-weight";
+import { VolumeStats } from "@/components/progress/volume-stats";
 import { WeeklySets } from "@/components/progress/weekly-sets";
 import { getCatalog } from "@/lib/data/exercises";
 import { getBodyWeights, getProgressSets } from "@/lib/data/progress";
+import { MUSCLE_GROUPS } from "@/lib/exercises/catalog";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { shortDay } from "@/lib/progress/dates";
 import { weeklySets } from "@/lib/progress/weekly";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
+import { DEFAULT_PERIOD, parsePeriod, volumeStats, type GroupKey, type PeriodKey } from "@/lib/progress/volume";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Progres" };
 
+type Tab = "cviky" | "statistiky";
+
+const parseGroup = (v: unknown): GroupKey | null =>
+  typeof v === "string" && (v === "other" || v in MUSCLE_GROUPS) ? (v as GroupKey) : null;
+
 /**
- * Body weight trend, work sets per muscle group per week, and every exercise done so far
- * (latest first; each opens its charts and records).
+ * Two tabs: "Cviky" lists every exercise done so far (each opens its charts and records),
+ * "Statistiky" shows lifted weight per muscle group over a chosen period, body weight and weekly sets.
  */
-export default async function ProgressPage() {
-  const [sets, weights, catalog] = await Promise.all([getProgressSets(), getBodyWeights(), getCatalog()]);
-  const smoothed = weights.ok ? smoothWeights(weightsByDay(weights.value)) : [];
+export default async function ProgressPage({ searchParams }: PageProps<"/progres">) {
+  const query = await searchParams;
+  const tab: Tab = query.tab === "statistiky" ? "statistiky" : "cviky";
+  const period = parsePeriod(query.obdobi);
+  const focus = parseGroup(query.partie);
+
+  const [sets, weights, catalog] = await Promise.all([
+    getProgressSets(),
+    tab === "statistiky" ? getBodyWeights() : null,
+    getCatalog(),
+  ]);
   const groupOf = new Map(catalog.ok ? catalog.value.map((e) => [e.code, e.muscleGroup]) : []);
+
+  const href = (q: { obdobi?: PeriodKey; partie?: GroupKey | null }) => {
+    const params = new URLSearchParams({ tab: "statistiky" });
+    const p = q.obdobi ?? period;
+    if (p !== DEFAULT_PERIOD) params.set("obdobi", p);
+    const g = q.partie === undefined ? focus : q.partie;
+    if (g) params.set("partie", g);
+    return `/progres?${params}`;
+  };
 
   return (
     <>
       <PageHeader title="Progres" />
+      <nav aria-label="Pohled" className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-card p-1">
+        {(["cviky", "statistiky"] as const).map((t) => (
+          <Link
+            key={t}
+            href={t === "cviky" ? "/progres" : href({})}
+            replace
+            scroll={false}
+            aria-current={t === tab ? "page" : undefined}
+            className={cn(
+              "flex h-11 items-center justify-center rounded-full text-sm font-semibold",
+              t === tab ? "bg-secondary text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {t === "cviky" ? "Cviky" : "Statistiky"}
+          </Link>
+        ))}
+      </nav>
       {!sets.ok ? (
         <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">
           {sets.error}
         </p>
+      ) : tab === "cviky" ? (
+        <ExerciseList overviews={exerciseOverviews(sets.value)} />
       ) : (
-        <div className="flex flex-col gap-5">
-          {smoothed.length ? <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} /> : null}
-          {sets.value.length ? <WeeklySets data={weeklySets(sets.value, (code) => groupOf.get(code))} /> : null}
-          <ExerciseList overviews={exerciseOverviews(sets.value)} />
-        </div>
+        <Stats
+          stats={volumeStats(sets.value, (code) => groupOf.get(code), period)}
+          weekly={sets.value.length ? weeklySets(sets.value, (code) => groupOf.get(code)) : null}
+          weights={weights?.ok ? weights.value : []}
+          focus={focus}
+          href={href}
+        />
       )}
     </>
+  );
+}
+
+function Stats({
+  stats,
+  weekly,
+  weights,
+  focus,
+  href,
+}: {
+  stats: ReturnType<typeof volumeStats>;
+  weekly: ReturnType<typeof weeklySets> | null;
+  weights: { startedAt: string; kg: number }[];
+  focus: GroupKey | null;
+  href: (q: { obdobi?: PeriodKey; partie?: GroupKey | null }) => string;
+}) {
+  const smoothed = weights.length ? smoothWeights(weightsByDay(weights)) : [];
+  return (
+    <div className="flex flex-col gap-5">
+      <VolumeStats data={stats} focus={focus} href={href} />
+      {weekly ? <WeeklySets data={weekly} /> : null}
+      {smoothed.length ? <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} /> : null}
+    </div>
   );
 }
 
