@@ -59,6 +59,8 @@ export const loggedStrengthSchema = z
     status: z.enum(["done", "partial", "skipped", "replaced"]),
     replaced_with: optionalText(120),
     ...exerciseRefs,
+    /** My own plan for this exercise set up before the start; `planned` in sets stays the trainer's. */
+    adjusted_sets: z.array(plannedSetSchema).max(20).optional(),
     sets: z.array(loggedSetSchema).max(30),
     notes: optionalText(500),
   })

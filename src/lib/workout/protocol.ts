@@ -69,9 +69,11 @@ export function buildProtocol(
       return {
         type: "strength" as const,
         ...common,
+        adjusted_sets: !ex.replacedWith && ex.adjusted?.type === "strength" ? ex.adjusted.sets : undefined,
         sets: setsOf(session.sets, ex.id).map((set) => ({
           kind: set.kind,
-          planned: plannedSet(ex, set.plannedIndex),
+          // What the trainer planned (the replacement's plan when replaced), never my own adjustment.
+          planned: trainerSet(ex, set.plannedIndex),
           reps: set.reps,
           duration_s: set.durationS ?? undefined,
           weight_kg: set.weightKg,
@@ -90,4 +92,11 @@ export function buildProtocol(
     session_rpe: session.sessionRpe,
     notes: optional(session.notes),
   };
+}
+
+/** Planned set as the trainer planned it (or as the replacement was planned in the gym). */
+function trainerSet(ex: WorkoutSession["exercises"][number], index: number | null) {
+  if (ex.replacedWith || !ex.adjusted) return plannedSet(ex, index);
+  if (ex.original.type !== "strength" || index === null) return null;
+  return ex.original.sets[index] ?? null;
 }

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { plannedExerciseSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
+import { plannedExerciseSchema, plannedSetSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
 import { SET_ISSUES, SKIP_REASONS } from "@/lib/schemas/protocol";
 import { describeSessionError } from "@/lib/data/workout-sessions";
 import { resolvePlanned } from "@/lib/exercises/catalog";
@@ -83,7 +83,9 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
 
   // Order and supersets chosen in the plan review before the start (optional).
   const layout = parseLayout(formData.get("layout"), workout.data.exercises.length);
-  const position = new Map(layout?.map((l, i) => [l.plan_index, { order: i, superset: l.superset }]) ?? []);
+  const position = new Map(
+    layout?.map((l, i) => [l.plan_index, { order: i, superset: l.superset, sets: l.sets }]) ?? [],
+  );
 
   const { data: session, error: sessionError } = await supabase
     .from("workout_sessions")
@@ -105,6 +107,7 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
       plan_index: i,
       sort_order: position.get(i)?.order ?? i,
       superset: position.get(i)?.superset ?? null,
+      adjusted_plan: ex.type === "strength" && position.get(i)?.sets ? { ...ex, sets: position.get(i)!.sets } : null,
       type: ex.type,
       name: resolved[i]?.name ?? ex.name,
       exercise_id: resolved[i]?.id ?? null,
@@ -122,7 +125,14 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
 }
 
 const layoutSchema = z
-  .array(z.object({ plan_index: z.number().int().min(0), superset: z.string().max(10).nullable() }))
+  .array(
+    z.object({
+      plan_index: z.number().int().min(0),
+      superset: z.string().max(10).nullable(),
+      /** My own sets for a strength exercise (the trainer's plan stays as it is). */
+      sets: z.array(plannedSetSchema).min(1).max(20).optional(),
+    }),
+  )
   .max(60);
 
 /** `[{plan_index, superset}]` in the new order; null when missing or not a permutation of the plan. */

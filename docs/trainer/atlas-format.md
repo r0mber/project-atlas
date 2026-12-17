@@ -93,6 +93,7 @@ NovýCvik = {
   "exercises": [
     { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
       "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?, "added"?, "superset"?,
+      "adjusted_sets"?: [ Série ],
       "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
                   "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"?, "issues"?, "records"? } ],
       "notes"? },
@@ -104,7 +105,8 @@ NovýCvik = {
   "notes": string?
 }
 ```
-- `planned` je to, co bylo v plánu, `null` znamená sérii navíc, kterou jsem přidal sám.
+- `planned` je to, co bylo v plánu od tebe, `null` znamená sérii navíc, kterou jsem přidal sám.
+- `adjusted_sets`: před tréninkem jsem si u cviku upravil série, opakování nebo kg (např. jsem přidal váhu nebo sérii). Tvůj plán zůstává v `planned`, tohle je jen to, co jsem si sám připravil. Chybí = šel jsem podle tvého plánu.
 - Cviky jsou v pořadí, v jakém jsem je skutečně odcvičil. V posilovně občas pořadí změním, třeba když je stanoviště obsazené.
 - `exercise_id` je kód plánovaného cviku z číselníku, `name` jeho název. Chybí jen u cviků z doby před číselníkem.
 - `status`: `done` hotovo, `partial` jen část sérií, `skipped` vynechal jsem, `replaced` nahradil jsem jiným cvikem.

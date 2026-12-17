@@ -24,7 +24,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const SESSION_COLUMNS =
   "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
 const EXERCISE_COLUMNS =
-  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain, added_plan, superset";
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain, added_plan, superset, adjusted_plan";
 const SET_COLUMNS =
   "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason, issues";
 
@@ -75,6 +75,9 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
     const original = { ...planned, name: ex.name };
     const replacement = ex.replacement ? plannedExerciseSchema.safeParse(ex.replacement) : null;
     const replacementPlan = replacement?.success && replacement.data.type === original.type ? replacement.data : null;
+    const adjusted = ex.adjusted_plan ? plannedExerciseSchema.safeParse(ex.adjusted_plan) : null;
+    const adjustedPlan =
+      adjusted?.success && adjusted.data.type === original.type ? { ...adjusted.data, name: ex.name } : null;
     exercises.push({
       id: ex.id,
       planIndex: ex.plan_index,
@@ -82,12 +85,13 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
       sortOrder: ex.sort_order,
       // null = as planned, "" = split in the gym, "A" = joined in the gym.
       group: ex.superset === null ? (planned.type === "strength" ? (planned.group ?? null) : null) : ex.superset || null,
-      plan: replacementPlan ?? original,
+      plan: replacementPlan ?? adjustedPlan ?? original,
       original,
       exercise: ref(ex.exercise_id, ex.name),
       replacedWith: ex.replaced_with,
       replacedExercise: ex.replaced_with ? ref(ex.replaced_exercise_id, ex.replaced_with) : null,
       replacement: replacementPlan,
+      adjusted: adjustedPlan,
       skipped: ex.skipped,
       skipReason: (SKIP_REASONS as readonly string[]).includes(ex.skip_reason ?? "") ? (ex.skip_reason as SkipReason) : null,
       skipNote: ex.skip_note,

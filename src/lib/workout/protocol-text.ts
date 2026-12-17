@@ -112,6 +112,13 @@ export function protocolToText(p: Protocol): string {
       const rest = restLabel(ex.rest_s, undefined, true);
       if (rest) lines.push(`   ${rest}`);
     } else {
+      if (ex.adjusted_sets?.length) {
+        lines.push(
+          `   Před tréninkem jsem si upravil: ${ex.adjusted_sets
+            .map((s) => setLabel({ ...s, reps: s.reps ?? null, rpe: null }))
+            .join(", ")}`,
+        );
+      }
       ex.sets.forEach((set, j) => {
         const last = j === ex.sets.length - 1;
         let line = `   ${SET_KIND_LABEL[set.kind]}: ${setLabel(set)}`;
