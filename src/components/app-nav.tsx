@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, House, Settings, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AtlasWordmark } from "@/components/atlas-logo";
 
 const ITEMS = [
   { href: "/", label: "Domů", icon: House },
@@ -48,8 +49,8 @@ export function SideNav() {
   const isActive = useIsActive();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 border-r border-border bg-nav px-4 py-8 md:flex">
-      <Link href="/" className="self-start px-3 font-heading text-2xl font-bold tracking-tight text-brand-gradient">
-        Atlas
+      <Link href="/" aria-label="Atlas – přehled" className="self-start px-3 text-2xl">
+        <AtlasWordmark />
       </Link>
       <nav aria-label="Hlavní navigace" className="flex flex-col gap-1">
         {ITEMS.map(({ href, label, icon: Icon }) => (

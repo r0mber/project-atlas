@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { ChevronRight, CircleCheck, Download, Play, Timer, Trophy, X } from "lucide-react";
+import { AtlasMark } from "@/components/atlas-logo";
 import { Button } from "@/components/ui/button";
 import { getQueue, type QueuedWorkout } from "@/lib/data/planned-workouts";
 import { getActiveSession, getFinishedSessions, type FinishedSession } from "@/lib/data/workout-sessions";
@@ -56,8 +57,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       <header className="mb-5 flex items-end justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-[13px] text-muted-foreground">{todayLabel()}</span>
-          <h1 className="font-heading text-[32px] leading-none font-bold tracking-tight text-brand-gradient md:text-4xl">
-            Atlas
+          <h1 className="flex items-center gap-2.5 font-heading text-[32px] leading-none font-bold tracking-tight md:text-4xl">
+            <AtlasMark className="size-[1.1em]" />
+            <span className="text-brand-gradient">Atlas</span>
           </h1>
         </div>
         <Button asChild variant="secondary" className="h-11 rounded-full px-4 font-semibold">

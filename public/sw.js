@@ -1,8 +1,8 @@
 // Atlas service worker: makes the app installable and shows an offline page.
 // Full offline mode (cached workouts, sync) is planned for v2.
-const VERSION = "atlas-v2";
+const VERSION = "atlas-v3";
 const STATIC_CACHE = `${VERSION}-static`;
-const PRECACHE = ["/offline.html", "/icons/icon-192-v2.png", "/icons/icon-512-v2.png"];
+const PRECACHE = ["/offline.html", "/icons/icon-192-v3.png", "/icons/icon-512-v3.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE)));

@@ -14,6 +14,7 @@ import { weeklySets } from "@/lib/progress/weekly";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
 import { DEFAULT_PERIOD, parsePeriod, volumeStats, type GroupKey, type PeriodKey } from "@/lib/progress/volume";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/atlas-logo";
 
 export const metadata: Metadata = { title: "Progres" };
 
@@ -113,9 +114,9 @@ function Stats({
 function ExerciseList({ overviews }: { overviews: ReturnType<typeof exerciseOverviews> }) {
   if (!overviews.length) {
     return (
-      <p className="rounded-3xl bg-card p-6 text-sm leading-relaxed text-muted-foreground">
-        Zatím tu nic není. Po prvním dokončeném tréninku tady uvidíš u každého cviku graf a osobní rekordy.
-      </p>
+      <EmptyState title="Zatím tu nic není">
+        Po prvním dokončeném tréninku tady uvidíš u každého cviku graf a osobní rekordy.
+      </EmptyState>
     );
   }
 
