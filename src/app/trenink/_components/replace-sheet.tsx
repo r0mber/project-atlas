@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { ChevronRight, Minus, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { ExerciseFields, emptyDraft, type ExerciseDraft } from "@/components/exercise-fields";
 import { createExercise } from "@/app/(app)/cviky/actions";
 import { EQUIPMENT, MUSCLE_GROUPS, searchCatalog, type CatalogExercise } from "@/lib/exercises/catalog";
@@ -15,8 +16,9 @@ import { Sheet } from "./sheet";
 export type Replacement = { exercise: CatalogExercise; plan: PlannedExercise };
 
 /**
- * Do another exercise instead: pick it from the catalog (or add a new one), set the
- * planned sets × reps (× kg), and the real sets are logged against that plan.
+ * Do another exercise instead (or, with `exercise` null, add one that is not in the plan):
+ * pick it from the catalog (or add a new one), set the planned sets × reps or seconds (× kg),
+ * and the real sets are logged against that plan.
  */
 export function ReplaceSheet({
   exercise,
@@ -24,19 +26,24 @@ export function ReplaceSheet({
   hasLoggedSets,
   onSave,
   onRevert,
+  onRemove,
   onCatalogAdd,
   onClose,
 }: {
-  exercise: SessionExercise;
+  /** Exercise to replace; null = add a new exercise to the workout. */
+  exercise: SessionExercise | null;
   catalog: CatalogExercise[];
   /** Sets already logged on this exercise: it can't be replaced (or reverted) without deleting them. */
   hasLoggedSets: boolean;
   onSave: (replacement: Replacement) => void;
-  onRevert: () => void;
+  onRevert?: () => void;
+  /** Exercise added in the gym: take it out of the workout again. */
+  onRemove?: () => void;
   onCatalogAdd: (exercise: CatalogExercise) => void;
   onClose: () => void;
 }) {
-  const original = exercise.original;
+  const original = exercise?.original ?? null;
+  const addMode = !exercise;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<CatalogExercise | null>(null);
   const [adding, setAdding] = useState<ExerciseDraft | null>(null);
@@ -44,19 +51,25 @@ export function ReplaceSheet({
   const [pending, startTransition] = useTransition();
 
   // Planned values, prefilled from the original exercise.
-  const working = original.type === "strength" ? original.sets.filter((s) => s.kind === "working") : [];
-  const [setCount, setSetCount] = useState(Math.max(1, working.length || (original.type === "strength" ? original.sets.length : 3)));
-  const [reps, setReps] = useState(String(working[0]?.reps ?? 10));
+  const working = original?.type === "strength" ? original.sets.filter((s) => s.kind === "working") : [];
+  const [setCount, setSetCount] = useState(
+    Math.max(1, working.length || (original?.type === "strength" ? original.sets.length : 3)),
+  );
+  const [timed, setTimed] = useState(working[0]?.duration_s !== undefined);
+  const [reps, setReps] = useState(String(working[0]?.duration_s ?? working[0]?.reps ?? 10));
   const [weight, setWeight] = useState("");
-  const [minutes, setMinutes] = useState(original.type === "cardio" ? fmtNum(original.duration_min) : "");
+  const [minutes, setMinutes] = useState(original?.type === "cardio" ? fmtNum(original.duration_min) : "10");
+  // Replacing keeps the type; a new exercise has the type of the picked one.
+  const type = original?.type ?? selected?.type ?? "strength";
+  const excludeId = exercise?.exercise?.id;
 
   const options = useMemo(
     () =>
       searchCatalog(
-        catalog.filter((e) => !e.archived && e.type === original.type && e.id !== exercise.exercise?.id),
+        catalog.filter((e) => !e.archived && (!original || e.type === original.type) && e.id !== excludeId),
         query,
       ),
-    [catalog, original.type, exercise.exercise?.id, query],
+    [catalog, original, excludeId, query],
   );
 
   function addToCatalog() {
@@ -73,7 +86,7 @@ export function ReplaceSheet({
 
   function save() {
     if (!selected) return;
-    if (original.type === "cardio") {
+    if (type === "cardio") {
       const duration = parseNum(minutes);
       if (duration === null || Number.isNaN(duration) || duration < 1 || duration > 300) {
         return setError("Zadej délku v minutách (1–300).");
@@ -85,7 +98,10 @@ export function ReplaceSheet({
     }
     const r = parseNum(reps);
     const kg = parseNum(weight);
-    if (r === null || Number.isNaN(r) || !Number.isInteger(r) || r < 1 || r > 100) {
+    if (timed && (r === null || Number.isNaN(r) || !Number.isInteger(r) || r < 1 || r > 3600)) {
+      return setError("Zadej délku série v sekundách (1–3600).");
+    }
+    if (!timed && (r === null || Number.isNaN(r) || !Number.isInteger(r) || r < 1 || r > 100)) {
       return setError("Zadej počet opakování (1–100).");
     }
     if (kg !== null && (Number.isNaN(kg) || kg < 0 || kg > 500)) return setError("Váha musí být od 0 do 500 kg.");
@@ -95,17 +111,20 @@ export function ReplaceSheet({
         type: "strength",
         exercise_id: selected.code,
         name: selected.name,
-        ...(original.rest_s !== undefined ? { rest_s: original.rest_s } : {}),
-        ...(original.group ? { group: original.group } : {}),
-        sets: Array.from({ length: setCount }, () => ({ kind: "working" as const, reps: r, weight_kg: kg })),
+        ...(original?.type === "strength" && original.rest_s !== undefined ? { rest_s: original.rest_s } : {}),
+        sets: Array.from({ length: setCount }, () =>
+          timed ? { kind: "working" as const, duration_s: r!, weight_kg: kg } : { kind: "working" as const, reps: r!, weight_kg: kg },
+        ),
       },
     });
   }
 
   return (
-    <Sheet title="Nahradit cvik" onClose={onClose}>
+    <Sheet title={addMode ? "Přidat cvik" : "Nahradit cvik"} onClose={onClose}>
       <p className="text-sm text-muted-foreground">
-        Místo „{original.name}“ uděláš jiný cvik. Trenér v protokolu uvidí, co jsi dělal místo plánu.
+        {original
+          ? `Místo „${original.name}“ uděláš jiný cvik. Trenér v protokolu uvidí, co jsi dělal místo plánu.`
+          : "Cvik navíc, který v plánu není (třeba plank na konec). Přidá se na konec tréninku a trenér ho v protokolu uvidí jako přidaný."}
       </p>
 
       {hasLoggedSets ? (
@@ -115,7 +134,7 @@ export function ReplaceSheet({
       ) : adding ? (
         <>
           <h3 className="font-heading text-base font-bold">Nový cvik do číselníku</h3>
-          <ExerciseFields value={adding} onChange={setAdding} typeLocked />
+          <ExerciseFields value={adding} onChange={setAdding} typeLocked={!addMode} />
           <div className="flex gap-2">
             <Button variant="secondary" className="h-12 flex-1 rounded-2xl" onClick={() => setAdding(null)}>
               Zpět
@@ -164,7 +183,7 @@ export function ReplaceSheet({
           <Button
             variant="secondary"
             className="h-12 rounded-2xl"
-            onClick={() => setAdding(emptyDraft(original.type, query.trim()))}
+            onClick={() => setAdding(emptyDraft(original?.type ?? "strength", query.trim()))}
           >
             <Plus aria-hidden="true" />
             {query.trim() ? `Přidat „${query.trim()}“ do číselníku` : "Přidat nový cvik do číselníku"}
@@ -174,7 +193,7 @@ export function ReplaceSheet({
         <>
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-3">
             <span className="flex min-w-0 flex-col">
-              <span className="text-xs text-muted-foreground">Náhrada</span>
+              <span className="text-xs text-muted-foreground">{addMode ? "Nový cvik" : "Náhrada"}</span>
               <span className="truncate font-semibold">{selected.name}</span>
             </span>
             <Button variant="ghost" className="h-11 rounded-xl" onClick={() => setSelected(null)}>
@@ -182,7 +201,28 @@ export function ReplaceSheet({
             </Button>
           </div>
 
-          {original.type === "strength" ? (
+          {type === "strength" ? (
+            <>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Série na">
+              {([false, true] as const).map((value) => (
+                <button
+                  key={String(value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={timed === value}
+                  onClick={() => {
+                    setTimed(value);
+                    setReps(value ? "30" : "10");
+                  }}
+                  className={cn(
+                    "h-11 rounded-lg text-sm font-semibold",
+                    timed === value ? "bg-card text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {value ? "Na čas" : "Na opakování"}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-semibold">Série</span>
@@ -207,7 +247,7 @@ export function ReplaceSheet({
                 </div>
               </div>
               <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold">Opakování</span>
+                <span className="text-sm font-semibold">{timed ? "Sekund" : "Opakování"}</span>
                 <Input
                   value={reps}
                   onChange={(e) => setReps(e.target.value)}
@@ -226,6 +266,7 @@ export function ReplaceSheet({
                 />
               </label>
             </div>
+            </>
           ) : (
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">Minut</span>
@@ -238,10 +279,10 @@ export function ReplaceSheet({
             </label>
           )}
           <p className="text-xs text-muted-foreground">
-            Tohle je plán náhrady. Skutečná opakování a kg pak zapíšeš u každé série jako obvykle.
+            Tohle je plán {addMode ? "cviku" : "náhrady"}. Skutečné hodnoty pak zapíšeš u každé série jako obvykle.
           </p>
           <Button className="h-12 rounded-2xl font-bold" onClick={save}>
-            Nahradit
+            {addMode ? "Přidat do tréninku" : "Nahradit"}
           </Button>
         </>
       )}
@@ -252,9 +293,14 @@ export function ReplaceSheet({
         </p>
       ) : null}
 
-      {exercise.replacedWith && !hasLoggedSets && !adding ? (
+      {exercise?.replacedWith && original && onRevert && !hasLoggedSets && !adding ? (
         <Button variant="ghost" className="h-11 rounded-2xl text-muted-foreground" onClick={onRevert}>
           Zpět na původní plán ({original.name})
+        </Button>
+      ) : null}
+      {exercise?.added && onRemove && !hasLoggedSets && !adding ? (
+        <Button variant="ghost" className="h-11 rounded-2xl text-destructive" onClick={onRemove}>
+          Odebrat přidaný cvik z tréninku
         </Button>
       ) : null}
     </Sheet>

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowUpDown,
   Bandage,
   Check,
   ChevronDown,
@@ -11,6 +10,7 @@ import {
   ChevronRight,
   CloudOff,
   Flag,
+  ListChecks,
   Plus,
   Replace,
   SkipForward,
@@ -27,13 +27,17 @@ import {
   restAfter,
   setsOf,
   doneSetsOf,
+  type GroupChanges,
 } from "@/lib/workout/logic";
 import type { PlannedSet } from "@/lib/schemas/plan";
 import type { CardioResult, SessionExercise, SessionSet, WorkoutSession } from "@/lib/workout/types";
 import {
+  addExercise,
   deleteSet,
+  removeAddedExercise,
   reorderExercises,
   saveSet,
+  setSupersets,
   updateExercise,
   type ActionResult,
   type ExercisePatch,
@@ -43,7 +47,8 @@ import { fmtClock, KIND_LABEL, loggedLabel, plannedLabel } from "./format";
 import { LastTimeCard } from "./last-time";
 import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
 import { SetEditor, type EditorValues } from "./set-editor";
-import { displayName, exerciseProgress, FinishSheet, OrderSheet } from "./sheets";
+import { displayName, exerciseProgress, FinishSheet } from "./sheets";
+import { OverviewSheet } from "./overview-sheet";
 import { ReplaceSheet, type Replacement } from "./replace-sheet";
 import { SkipSheet, type SkipChoice } from "./skip-sheet";
 import { useSwipe } from "./use-swipe";
@@ -53,7 +58,7 @@ import { sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
 import { PainSheet } from "./pain-sheet";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
-type SheetName = "order" | "replace" | "finish" | "skip" | "skipSet" | "pain";
+type SheetName = "order" | "replace" | "add" | "finish" | "skip" | "skipSet" | "pain";
 
 /** Local UI state that survives a reload (which exercise is open, running rest). */
 type Stored = { currentId?: string; rest?: Rest | null };
@@ -336,6 +341,66 @@ export function WorkoutRunner({
     );
   }
 
+  /** Exercise that is not in the plan: goes to the end of the workout and opens. */
+  function addNew({ exercise, plan }: Replacement) {
+    setSheet(null);
+    const added: SessionExercise = {
+      id: crypto.randomUUID(),
+      planIndex: null,
+      added: true,
+      sortOrder: exercises.length,
+      group: null,
+      plan,
+      original: plan,
+      exercise: { id: exercise.id, code: exercise.code, name: exercise.name },
+      replacedWith: null,
+      replacedExercise: null,
+      replacement: null,
+      skipped: false,
+      skipReason: null,
+      skipNote: null,
+      pain: null,
+      notes: null,
+      cardio: { durationMin: null, distanceKm: null, avgHr: null, maxHr: null, doneAt: null },
+    };
+    setExercises((prev) => [...prev, added]);
+    persist(`add:${added.id}`, `přidaný cvik (${exercise.name})`, () =>
+      addExercise({
+        id: added.id,
+        sessionId: session.id,
+        exerciseId: exercise.id,
+        name: exercise.name,
+        plan,
+        sortOrder: added.sortOrder,
+      }),
+    );
+    goTo(added.id);
+  }
+
+  /** Added by mistake: take it out again (only without logged sets). */
+  function removeAdded() {
+    setSheet(null);
+    const removed = current;
+    const rest = exercises.filter((e) => e.id !== removed.id);
+    setExercises(rest);
+    setUnsaved((prev) => {
+      const next = { ...prev };
+      delete next[`add:${removed.id}`];
+      return next;
+    });
+    persist(`remove:${removed.id}`, `odebrání cviku (${displayName(removed)})`, () => removeAddedExercise(removed.id));
+    const next = pickNextExercise(rest, sets, "") ?? rest[0]?.id;
+    if (next) goTo(next);
+  }
+
+  /** Supersets joined or split in the overview. */
+  function applyGroups(changes: GroupChanges) {
+    if (!changes.size) return;
+    setExercises((prev) => prev.map((e) => (changes.has(e.id) ? { ...e, group: changes.get(e.id) ?? null } : e)));
+    const list = [...changes].map(([id, group]) => ({ id, group }));
+    persist(`groups:${list.map((c) => c.id).join(",")}`, "supersérie", () => setSupersets(session.id, list));
+  }
+
   function saveCardio(result: CardioResult) {
     patchExercise(current, { cardio: result }, { cardio: result }, "cardio");
     const updated = exercises.map((e) => (e.id === current.id ? { ...e, cardio: result } : e));
@@ -394,8 +459,8 @@ export function WorkoutRunner({
           className="h-11 shrink-0 rounded-full px-3.5"
           onClick={() => setSheet("order")}
         >
-          <ArrowUpDown aria-hidden="true" />
-          Pořadí
+          <ListChecks aria-hidden="true" />
+          Přehled
         </Button>
         {exercises.map((ex) => {
           const finished = isFinished(ex, sets);
@@ -596,7 +661,7 @@ export function WorkoutRunner({
       ) : null}
 
       {sheet === "order" ? (
-        <OrderSheet
+        <OverviewSheet
           exercises={exercises}
           sets={sets}
           currentId={current.id}
@@ -605,6 +670,18 @@ export function WorkoutRunner({
             setSheet(null);
           }}
           onReorder={reorder}
+          onGroups={applyGroups}
+          onAdd={() => setSheet("add")}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === "add" ? (
+        <ReplaceSheet
+          exercise={null}
+          catalog={catalog}
+          hasLoggedSets={false}
+          onSave={addNew}
+          onCatalogAdd={(e) => setCatalog((prev) => [...prev, e])}
           onClose={() => setSheet(null)}
         />
       ) : null}
@@ -617,6 +694,7 @@ export function WorkoutRunner({
           }
           onSave={replace}
           onRevert={revertReplacement}
+          onRemove={current.added ? removeAdded : undefined}
           onCatalogAdd={(e) => setCatalog((prev) => [...prev, e])}
           onClose={() => setSheet(null)}
         />
@@ -675,11 +753,12 @@ function remainingPlanned(ex: SessionExercise, sets: SessionSet[]) {
 function ExerciseMeta({ exercise }: { exercise: SessionExercise }) {
   const { plan } = exercise;
   const parts: string[] = [];
+  if (exercise.added) parts.push("přidaný v posilovně");
   if (exercise.replacedWith) parts.push(`místo: ${exercise.original.name}`);
+  if (exercise.group) parts.push(`supersérie ${exercise.group}`);
   if (plan.type === "strength") {
     if (plan.equipment) parts.push(plan.equipment);
     if (plan.per_side) parts.push("na každou stranu");
-    if (plan.group) parts.push(`supersérie ${plan.group}`);
   } else {
     if (plan.intensity) parts.push(plan.intensity);
     if (plan.target_hr) parts.push(`tep ${plan.target_hr.min}–${plan.target_hr.max}`);

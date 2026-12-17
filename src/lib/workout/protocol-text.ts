@@ -100,7 +100,8 @@ export function protocolToText(p: Protocol): string {
   lines.push(checkin, "");
 
   p.exercises.forEach((ex, i) => {
-    lines.push(`${i + 1}. ${ex.name} – ${statusLabel(ex)}`);
+    const tags = [ex.added ? "přidáno v posilovně" : null, ex.superset ? `supersérie ${ex.superset}` : null].filter(Boolean);
+    lines.push(`${i + 1}. ${ex.name} – ${statusLabel(ex)}${tags.length ? ` (${tags.join(", ")})` : ""}`);
     if (ex.type === "cardio") {
       const parts: string[] = [];
       if (ex.duration_min != null) parts.push(`${num.format(ex.duration_min)} min`);

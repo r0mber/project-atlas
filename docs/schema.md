@@ -80,7 +80,7 @@ Každá série musí mít `reps` nebo `duration_s`.
 
 Plán odkazuje na cviky kódem (`exercise_id`), historie a progres se párují podle něj. Kód: malá písmena bez diakritiky, číslice, pomlčky (`drep-velka-cinka`), nikdy se nemění. Cvik mimo číselník trenér pošle v `new_exercises` (pole objektů `exercise_id`, `name`, `type`, `muscle_group`, `equipment`) a import ho přidá. Neznámý kód = import odmítnut. Číselník: tabulka `exercises`, spec [05-ciselnik-cviku.md](features/05-ciselnik-cviku.md). Seznam pro trenéra: `docs/trainer/atlas-cviky.md`, hromadné doplnění od trenéra ve formátu `atlas.exercises/v1` (`src/lib/schemas/exercises.ts`).
 
-Protokol navíc (volitelné klíče): u cviku `exercise_id`, `replaced_with_id`, `skip_reason`, `skip_note`, `pain` (bolest u cviku); u série `issues` (`incomplete`, `spotted`, `form`); `skipped: true` + `skip_reason` (vynechaná plánovaná série, `reps` a `weight_kg` jsou `null`). Důvody: `time`, `fatigue`, `pain`, `occupied`, `equipment`, `other`. V check-inu `body_weight_kg` (tělesná váha).
+Protokol navíc (volitelné klíče): u cviku `exercise_id`, `replaced_with_id`, `skip_reason`, `skip_note`, `pain` (bolest u cviku), `added: true` (cvik přidaný v posilovně, není v plánu; `planned` u sérií je plán zadaný v posilovně), `superset` (písmeno supersérie, jak se opravdu cvičila: podle plánu, nebo spojená/rozpojená v posilovně); u série `issues` (`incomplete`, `spotted`, `form`); `skipped: true` + `skip_reason` (vynechaná plánovaná série, `reps` a `weight_kg` jsou `null`). Důvody: `time`, `fatigue`, `pain`, `occupied`, `equipment`, `other`. V check-inu `body_weight_kg` (tělesná váha).
 
 Neznámé klíče appka odmítne (překlep se tak hned ukáže). Appka snese i JSON zabalený v bloku ```` ```json ````.
 

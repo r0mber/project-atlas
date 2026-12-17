@@ -27,11 +27,16 @@ export type ExerciseRef = { id: string; code: string; name: string };
 
 export type SessionExercise = {
   id: string;
-  planIndex: number;
+  /** Index in the trainer's plan; null = added in the gym (then `added` is true). */
+  planIndex: number | null;
+  /** Added during the workout, not in the trainer's plan. */
+  added: boolean;
   sortOrder: number;
+  /** Superset letter ("A"): as planned, or joined / split in the gym. Null = not in a superset. */
+  group: string | null;
   /** What is being done now: the replacement's plan when replaced, otherwise the original plan. */
   plan: PlannedExercise;
-  /** The exercise as the trainer planned it. */
+  /** The exercise as the trainer planned it (added exercises: as entered in the gym). */
   original: PlannedExercise;
   /** Catalog exercise of the original plan (null = could not be paired). */
   exercise: ExerciseRef | null;

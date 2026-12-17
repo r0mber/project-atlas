@@ -141,6 +141,13 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                   {ex.replaced_with ? `místo ${ex.name}` : statusLabel(ex)}
                 </span>
               </div>
+              {ex.added || ex.superset ? (
+                <p className="-mt-1.5 text-xs text-muted-foreground">
+                  {[ex.added ? "přidáno v posilovně" : null, ex.superset ? `supersérie ${ex.superset}` : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
 
               {ex.type === "cardio" ? (
                 ex.duration_min != null ? (

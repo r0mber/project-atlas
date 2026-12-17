@@ -107,7 +107,7 @@ export function prefillDraft(ex: SessionExercise, sets: SessionSet[], plannedInd
 
 /**
  * Which exercise to show after a set was logged on `currentId`.
- * Supersets (same `group`) alternate: A1 → A2 → A1 …
+ * Supersets (same group) alternate: A1 → A2 → A1 …
  * Otherwise stay on the exercise until it is finished, then go to the next
  * unfinished one in the current order (wrapping around). Null = all done.
  */
@@ -120,15 +120,11 @@ export function pickNextExercise(
   if (index === -1) return exercises.find((e) => !isFinished(e, sets))?.id ?? null;
   const current = exercises[index];
 
-  const group = current.plan.type === "strength" ? current.plan.group : undefined;
+  const group = current.group;
   if (group) {
     for (let step = 1; step < exercises.length; step++) {
       const candidate = exercises[(index + step) % exercises.length];
-      if (
-        candidate.plan.type === "strength" &&
-        candidate.plan.group === group &&
-        !isFinished(candidate, sets)
-      ) {
+      if (candidate.group === group && !isFinished(candidate, sets)) {
         return candidate.id;
       }
     }
@@ -175,10 +171,7 @@ export function restTimeline(exercises: SessionExercise[], sets: SessionSet[]): 
       })),
   ].sort((a, b) => a.at - b.at);
 
-  const groupOf = (exerciseId: string) => {
-    const plan = byId.get(exerciseId)?.plan;
-    return plan?.type === "strength" && plan.group ? plan.group : null;
-  };
+  const groupOf = (exerciseId: string) => byId.get(exerciseId)?.group ?? null;
 
   const result = new Map<string, RestInfo>();
   events.forEach((event, i) => {
@@ -209,4 +202,67 @@ export function restSummary(timeline: Map<string, RestInfo>) {
     between_exercises_avg_s: average(all.filter((r) => r.toOtherExercise).map((r) => r.restS)),
     total_min: Math.round(all.reduce((sum, r) => sum + r.restS, 0) / 60),
   };
+}
+
+// --- Supersets joined / split in the gym -------------------------------------------
+
+/** New superset letter per exercise id (null = not in a superset). Only changed exercises are listed. */
+export type GroupChanges = Map<string, string | null>;
+
+/** First letter A–Z no exercise uses yet. */
+function freeLetter(exercises: SessionExercise[]) {
+  const used = new Set(exercises.map((e) => e.group));
+  for (let c = 65; c <= 90; c++) {
+    const letter = String.fromCharCode(c);
+    if (!used.has(letter)) return letter;
+  }
+  return "Z";
+}
+
+/** True when the exercise at `index` and the one below it are in the same superset. */
+export function linkedWithNext(exercises: SessionExercise[], index: number) {
+  const a = exercises[index];
+  const b = exercises[index + 1];
+  return !!a?.group && !!b && a.group === b.group;
+}
+
+/**
+ * Joins the exercise at `index` with the one below it into one superset (in the current order).
+ * Both whole supersets merge when either already is in one.
+ */
+export function joinWithNext(exercises: SessionExercise[], index: number): GroupChanges {
+  const a = exercises[index];
+  const b = exercises[index + 1];
+  const changes: GroupChanges = new Map();
+  if (!a || !b || linkedWithNext(exercises, index)) return changes;
+  const letter = a.group ?? b.group ?? freeLetter(exercises);
+  for (const ex of exercises) {
+    const inA = a.group !== null && ex.group === a.group;
+    const inB = b.group !== null && ex.group === b.group;
+    if ((ex.id === a.id || ex.id === b.id || inA || inB) && ex.group !== letter) changes.set(ex.id, letter);
+  }
+  if (a.group !== letter) changes.set(a.id, letter);
+  if (b.group !== letter) changes.set(b.id, letter);
+  return changes;
+}
+
+/**
+ * Splits a superset between the exercise at `index` and the one below it.
+ * Exercises of that superset above stay together, those below get a new letter;
+ * an exercise left alone is no longer in a superset.
+ */
+export function splitAfter(exercises: SessionExercise[], index: number): GroupChanges {
+  const changes: GroupChanges = new Map();
+  if (!linkedWithNext(exercises, index)) return changes;
+  const group = exercises[index].group;
+  const members = exercises.map((e, i) => ({ e, i })).filter(({ e }) => e.group === group);
+  const above = members.filter(({ i }) => i <= index);
+  const below = members.filter(({ i }) => i > index);
+  if (above.length === 1) changes.set(above[0].e.id, null);
+  if (below.length === 1) changes.set(below[0].e.id, null);
+  else {
+    const letter = freeLetter(exercises);
+    for (const { e } of below) changes.set(e.id, letter);
+  }
+  return changes;
 }

@@ -92,11 +92,11 @@ NovýCvik = {
       // sleep 1 špatně…5 výborně, energy 1 bez energie…5 nabitý, soreness 1 nic…5 hodně
   "exercises": [
     { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
-      "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?,
+      "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?, "added"?, "superset"?,
       "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
                   "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"?, "issues"? } ],
       "notes"? },
-    { "type": "cardio", "name", "exercise_id"?, "status", "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?,
+    { "type": "cardio", "name", "exercise_id"?, "status", "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?, "added"?,
       "duration_min", "distance_km"?, "avg_hr"?, "max_hr"?, "rest_s"?, "notes"? }
   ],
   "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
@@ -112,6 +112,8 @@ NovýCvik = {
 - Vynechaný cvik: `skip_reason` je důvod, `skip_note` moje poznámka k němu.
 - Vynechaná série: `"skipped": true` a `skip_reason`, `reps` a `weight_kg` jsou `null`. Série v plánu byla, ale neudělal jsem ji (cvik je pak `partial`). Poznámka k ní je v `note`.
 - `issues` u série: co se v ní pokazilo, když neprošla čistě. `incomplete` nedotažené opakování, `spotted` pomohl spotter, `form` rozpadla se technika. Chybí = série prošla čistě (nebo jsem nic neoznačil).
+- `added: true`: cvik jsem přidal v posilovně, v plánu nebyl (např. plank na konec). Jeho plán jsem zadal sám, je v `planned` u sérií.
+- `superset`: písmeno supersérie, jak jsem ji opravdu cvičil. Supersérie můžu v posilovně spojit i rozpojit, takže se může lišit od `group` v plánu.
 - `pain` u cviku: co bolelo nebo píchlo právě při tomhle cviku. `checkin.pain` je obecná bolest před tréninkem.
 - `checkin.body_weight_kg`: moje tělesná váha v den tréninku, když jsem ji zadal.
 - Důvody (`skip_reason`): `time` nestíhám, `fatigue` únava, `pain` bolest nebo zranění, `occupied` obsazeno, `equipment` chybí vybavení, `other` jiné (vysvětlení v poznámce).

@@ -15,7 +15,7 @@ export function describeSessionError(error: { code?: string; message: string }) 
     return "V databázi chybí tabulky pro režim tréninku. Spusť migraci podle návodu v docs/features/02-rezim-treninku.md.";
   }
   if (error.code && MISSING_COLUMN.has(error.code)) {
-    return "V databázi chybí číselník cviků. Spusť migraci podle návodu v docs/features/05-ciselnik-cviku.md.";
+    return "V databázi chybí nové sloupce. Spusť v Supabase nejnovější migraci ze složky supabase/migrations.";
   }
   return `Chyba databáze: ${error.message}`;
 }
@@ -25,7 +25,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const SESSION_COLUMNS =
   "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
 const EXERCISE_COLUMNS =
-  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain";
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain, added_plan, superset";
 const SET_COLUMNS =
   "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason, issues";
 
@@ -69,7 +69,9 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
 
   const exercises: SessionExercise[] = [];
   for (const ex of exercisesRes.data ?? []) {
-    const planned = workout.data.exercises[ex.plan_index];
+    const added = ex.plan_index === null;
+    const addedPlan = added && ex.added_plan ? plannedExerciseSchema.safeParse(ex.added_plan) : null;
+    const planned = added ? (addedPlan?.success ? addedPlan.data : undefined) : workout.data.exercises[ex.plan_index];
     if (!planned) continue;
     // Show the name the workout started with (catalog name), not the trainer's spelling.
     const original = { ...planned, name: ex.name };
@@ -78,7 +80,10 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
     exercises.push({
       id: ex.id,
       planIndex: ex.plan_index,
+      added,
       sortOrder: ex.sort_order,
+      // null = as planned, "" = split in the gym, "A" = joined in the gym.
+      group: ex.superset === null ? (planned.type === "strength" ? (planned.group ?? null) : null) : ex.superset || null,
       plan: replacementPlan ?? original,
       original,
       exercise: ref(ex.exercise_id, ex.name),
