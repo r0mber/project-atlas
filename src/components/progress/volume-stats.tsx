@@ -122,6 +122,9 @@ function Timeline({
   const every = values.length > 14 ? Math.ceil(values.length / 7) : values.length > 8 ? 2 : 1;
   const unit = PERIODS[data.period].unit;
   const per = unit === "day" ? "den" : unit === "week" ? "týden" : "měsíc";
+  // Every bar carries its value; with too many bars for a phone only the labelled ones and the best one do.
+  const best = values.indexOf(Math.max(...values));
+  const showValue = (i: number) => values.length <= 14 || (last - i) % every === 0 || i === best;
 
   return (
     <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4 md:p-5">
@@ -142,26 +145,35 @@ function Timeline({
           </Link>
         ) : null}
       </div>
+      <p className="-mt-1 text-[11px] text-muted-foreground">Nad sloupcem je hodnota v kg, „t“ jsou tuny (1 t = 1 000 kg).</p>
       <div
         role="img"
         aria-label={`Zvednuto za ${per}: ${data.buckets.map((b, i) => `${b.label} ${fmtTonnage(values[i])}`).join(", ")}`}
         className="flex flex-col gap-1.5"
       >
-        <div className="relative flex h-40 items-end gap-[3px]">
-          {[0, 50].map((g) => (
+        <div className="relative flex h-44 items-end gap-[3px]" aria-hidden="true">
+          {[20, 60].map((g) => (
             <div key={g} className="absolute inset-x-0 border-t border-border" style={{ top: `${g}%` }} />
           ))}
-          <span className="absolute top-0 right-0 -translate-y-full pb-0.5 text-[10px] text-muted-foreground tabular-nums">
-            {fmtTonnage(max)}
-          </span>
           {values.map((v, i) => (
-            <div key={data.buckets[i].start} className="relative flex h-full min-w-0 flex-1 items-end">
+            <div key={data.buckets[i].start} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+              {showValue(i) ? (
+                <span
+                  className={cn(
+                    "relative max-w-full text-center leading-none tracking-tight whitespace-nowrap tabular-nums",
+                    values.length > 9 ? "text-[9px]" : "text-[10px]",
+                    v ? (i === last ? "font-bold text-foreground" : "font-semibold text-foreground/85") : "text-muted-foreground",
+                  )}
+                >
+                  {compactTonnage(v)}
+                </span>
+              ) : null}
               <span
                 className={cn(
-                  "w-full rounded-t-[4px]",
+                  "relative w-full rounded-t-[4px]",
                   v ? (i === last ? "bg-brand-gradient" : "bg-primary/55") : "bg-border",
                 )}
-                style={{ height: v ? `${Math.max(3, (v / max) * 100)}%` : "2px" }}
+                style={{ height: v ? `${Math.max(3, (v / max) * 80)}%` : "2px" }}
               />
             </div>
           ))}
@@ -182,6 +194,13 @@ function Timeline({
       </div>
     </section>
   );
+}
+
+/** Short value for a bar label: 850, 1,2t, 14t. */
+function compactTonnage(kg: number) {
+  if (kg < 1000) return String(Math.round(kg));
+  const t = kg / 1000;
+  return `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: t >= 10 ? 0 : 1 }).format(t)}t`;
 }
 
 function Groups({ data, focus, href }: { data: Data; focus: GroupKey | null; href: Href }) {
