@@ -9,6 +9,7 @@ import { getFinishedSessions } from "@/lib/data/workout-sessions";
 import { monthOf, pragueDay, todayKey } from "@/lib/progress/dates";
 import { frequencyStats } from "@/lib/progress/stats";
 import { dateLabel, timeLabel } from "@/lib/workout/protocol-text";
+import { EmptyState } from "@/components/atlas-logo";
 
 export const metadata: Metadata = { title: "Historie" };
 
@@ -65,9 +66,9 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historie
           })}
         </ul>
       ) : (
-        <p className="rounded-3xl bg-card p-6 text-sm leading-relaxed text-muted-foreground">
-          Zatím žádný dokončený trénink. Po dokončení ho tady najdeš i s protokolem pro trenéra.
-        </p>
+        <EmptyState title="Zatím žádný trénink">
+          Po dokončení ho tady najdeš i s protokolem pro trenéra.
+        </EmptyState>
       )}
     </>
   );
