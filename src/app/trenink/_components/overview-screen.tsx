@@ -55,8 +55,14 @@ export function OverviewScreen({
   const rows = useRef(new Map<string, HTMLLIElement>());
   const now = useNow(true);
 
+  // The parent passes a new onClose on every render; keep the latest in a ref so this runs once.
+  // (Re-running it on every render would also cancel the superset hold timer below.)
+  const closeRef = useRef(onClose);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -65,7 +71,7 @@ export function OverviewScreen({
       document.body.style.overflow = overflow;
       if (linkTimer.current) clearTimeout(linkTimer.current);
     };
-  }, [onClose]);
+  }, []);
 
   // Groups change outside the drag: keep the local order, take the new groups.
   const byId = new Map(exercises.map((e) => [e.id, e]));
