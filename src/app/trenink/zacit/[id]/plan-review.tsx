@@ -1,20 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, GripVertical, Minus, Plus, RotateCcw, Unlink2 } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, Minus, Plus, RotateCcw, Unlink2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { summarizeExercise } from "@/lib/format-plan";
 import type { PlannedExercise, PlannedSet } from "@/lib/schemas/plan";
 import { linkedWithNext, type GroupChanges } from "@/lib/workout/logic";
 import type { LastSet } from "@/lib/workout/last-time";
+import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { ROW_GAP, useDragList } from "../../_components/use-drag-list";
+import { ReplaceSheet, type Replacement } from "../../_components/replace-sheet";
 import { CheckInForm } from "./checkin-form";
 
 export type PlanRow = {
-  /** Plan index as a string (list key). */
+  /** Plan index as a string (list key); "add-…" for an exercise added here. */
   id: string;
-  planIndex: number;
+  /** null = added here, not in the trainer's plan. */
+  planIndex: number | null;
   /** Superset letter as planned (null = none). */
   planGroup: string | null;
   group: string | null;
@@ -27,15 +30,32 @@ export type PlanRow = {
   last: string | null;
   /** Sets of the last workout with this exercise (strength), for the bars. */
   lastSets: LastSet[] | null;
+  /** Added before the start (not in the trainer's plan): the catalog exercise. */
+  added: { exerciseId: string } | null;
 };
+
+/** Last time per catalog code (for exercises added before the start). */
+export type LastByCode = Record<string, { summary: string | null; sets: LastSet[] | null }>;
 
 /**
  * Before the workout: 1) go through the plan (today vs. last time), reorder it and join / split
  * supersets the same way as in the workout overview, 2) how do I feel, 3) start.
  */
-export function PlanReview({ plannedId, rows: initial }: { plannedId: string; rows: PlanRow[] }) {
+export function PlanReview({
+  plannedId,
+  rows: initial,
+  catalog: initialCatalog,
+  lastByCode,
+}: {
+  plannedId: string;
+  rows: PlanRow[];
+  catalog: CatalogExercise[];
+  lastByCode: LastByCode;
+}) {
   const [step, setStep] = useState<1 | 2>(1);
   const [rows, setRows] = useState(initial);
+  const [catalog, setCatalog] = useState(initialCatalog);
+  const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
     setOpen((prev) => {
@@ -45,7 +65,37 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
       return next;
     });
   const setSets = (id: string, sets: PlannedSet[] | null) =>
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, sets } : r)));
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        // An added exercise has no trainer's plan to go back to: its own plan changes.
+        if (r.added) return sets && r.plan.type === "strength" ? { ...r, plan: { ...r.plan, sets } } : r;
+        return { ...r, sets };
+      }),
+    );
+
+  function addExercise({ exercise, plan }: Replacement) {
+    const last = lastByCode[exercise.code];
+    const id = `add-${crypto.randomUUID()}`;
+    setRows((prev) => [
+      ...prev,
+      {
+        id,
+        planIndex: null,
+        planGroup: null,
+        group: null,
+        name: exercise.name,
+        plan,
+        sets: null,
+        last: last?.summary ?? null,
+        lastSets: plan.type === "strength" ? (last?.sets ?? null) : null,
+        added: { exerciseId: exercise.id },
+      },
+    ]);
+    setAdding(false);
+  }
+
+  const removeAdded = (id: string) => setRows((prev) => prev.filter((r) => r.id !== id));
   const { list, drag, link, unlink, rowRef, rowStyle, handleProps } = useDragList({
     items: rows,
     onReorder: setRows,
@@ -57,11 +107,15 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
   // null = as planned; "" = split from the planned superset.
   const layout = changed
     ? JSON.stringify(
-        rows.map((r) => ({
-          plan_index: r.planIndex,
-          superset: r.group === r.planGroup ? null : (r.group ?? ""),
-          ...(r.sets ? { sets: r.sets } : {}),
-        })),
+        rows.map((r) =>
+          r.added
+            ? { added: { exercise_id: r.added.exerciseId, plan: r.plan }, superset: r.group }
+            : {
+                plan_index: r.planIndex,
+                superset: r.group === r.planGroup ? null : (r.group ?? ""),
+                ...(r.sets ? { sets: r.sets } : {}),
+              },
+        ),
       )
     : undefined;
 
@@ -86,7 +140,8 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
             <h2 className="font-heading text-lg font-bold">Plán vs. minule</h2>
             <p className="text-sm text-muted-foreground">
               Za úchyt vlevo cvik přesuneš. Když ho podržíš nad jiným cvikem a pustíš, spojí se do supersérie. Klepnutím
-              cvik rozbalíš a můžeš si upravit série, opakování a kg. Plán trenéra zůstane, jak je.
+              cvik rozbalíš a můžeš si upravit série, opakování a kg. Dole můžeš přidat cvik navíc. Plán trenéra zůstane, jak
+              je.
             </p>
           </div>
 
@@ -110,7 +165,7 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
                       {...handleProps(r.id, i)}
                       aria-label={`Přesunout: ${r.name} (šipky nahoru a dolů)`}
                       className={cn(
-                        "flex size-11 shrink-0 touch-none items-center justify-center rounded-xl text-muted-foreground select-none",
+                        "flex size-11 shrink-0 touch-none items-center [-webkit-touch-callout:none] justify-center rounded-xl text-muted-foreground select-none",
                         dragging ? "cursor-grabbing text-primary" : "cursor-grab",
                       )}
                     >
@@ -129,6 +184,11 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
                             {r.name}
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
+                            {r.added && !target?.armed ? (
+                              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">
+                                přidaný
+                              </span>
+                            ) : null}
                             {target?.armed ? (
                               <span className="text-xs font-semibold text-info">pusť = supersérie</span>
                             ) : r.group ? (
@@ -167,6 +227,17 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
                       {open.has(r.id) && r.plan.type === "strength" ? (
                         <SetsEditor row={r} onChange={(sets) => setSets(r.id, sets)} />
                       ) : null}
+                      {r.added ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="h-11 w-fit rounded-xl px-2 text-muted-foreground"
+                          onClick={() => removeAdded(r.id)}
+                        >
+                          <X aria-hidden="true" />
+                          Odebrat přidaný cvik
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                   {linkedDown && !drag ? (
@@ -186,9 +257,20 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
             })}
           </ol>
 
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-12 rounded-2xl"
+            onClick={() => setAdding(true)}
+            disabled={rows.filter((r) => r.added).length >= 20}
+          >
+            <Plus aria-hidden="true" />
+            Přidat cvik
+          </Button>
+
           {changed ? (
             <p className="text-xs text-muted-foreground">
-              Máš úpravy proti plánu trenéra (pořadí, supersérie nebo série). Uloží se, až trénink začneš; plán trenéra zůstane beze změny.
+              Máš úpravy proti plánu trenéra (pořadí, supersérie, série nebo přidané cviky). Uloží se, až trénink začneš; plán trenéra zůstane beze změny.
               <button type="button" className="ml-1 font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setRows(initial)}>
                 Vrátit podle plánu
               </button>
@@ -208,6 +290,17 @@ export function PlanReview({ plannedId, rows: initial }: { plannedId: string; ro
           <CheckInForm plannedId={plannedId} layout={layout} />
         </>
       )}
+
+      {adding ? (
+        <ReplaceSheet
+          exercise={null}
+          catalog={catalog}
+          hasLoggedSets={false}
+          onSave={addExercise}
+          onCatalogAdd={(e) => setCatalog((prev) => [...prev, e])}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
     </div>
   );
 }

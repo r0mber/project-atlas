@@ -38,6 +38,22 @@ export function useDragList<T extends Grouped>({
     [],
   );
 
+  // While dragging, the page must not scroll or bounce under the finger (on a scrollable page,
+  // e.g. the plan before the workout, Android otherwise takes the held touch over and the
+  // superset link never arms). The workout overview gets this from its sheet.
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const body = document.body.style.overflow;
+    const html = document.documentElement.style.overscrollBehavior;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
+    return () => {
+      document.body.style.overflow = body;
+      document.documentElement.style.overscrollBehavior = html;
+    };
+  }, [dragging]);
+
   // While dragging, the local order (data refreshed from the source); otherwise the source as is.
   const byId = new Map(source.map((e) => [e.id, e]));
   let list = source;
@@ -149,6 +165,8 @@ export function useDragList<T extends Grouped>({
       onPointerMove,
       onPointerUp,
       onPointerCancel: onPointerUp,
+      // A long press must not open the context menu (it would cancel the drag before the link arms).
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       onKeyDown: (e: React.KeyboardEvent) => onKeyDown(e, index),
     }),
   };

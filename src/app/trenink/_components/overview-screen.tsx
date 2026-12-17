@@ -195,7 +195,7 @@ export function OverviewScreen({
                       {...handleProps(ex.id, i)}
                       aria-label={`Přesunout: ${displayName(ex)} (šipky nahoru a dolů)`}
                       className={cn(
-                        "flex size-12 shrink-0 touch-none items-center justify-center self-center rounded-xl text-muted-foreground select-none",
+                        "flex size-12 shrink-0 touch-none items-center [-webkit-touch-callout:none] justify-center self-center rounded-xl text-muted-foreground select-none",
                         dragging ? "cursor-grabbing text-primary" : "cursor-grab",
                       )}
                     >

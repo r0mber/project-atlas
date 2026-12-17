@@ -5,7 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { plannedExerciseSchema, plannedSetSchema, plannedWorkoutSchema } from "@/lib/schemas/plan";
+import {
+  plannedExerciseSchema,
+  plannedSetSchema,
+  plannedWorkoutSchema,
+  type PlannedExercise,
+  type PlannedSet,
+} from "@/lib/schemas/plan";
 import { SET_ISSUES, SKIP_REASONS } from "@/lib/schemas/protocol";
 import { describeSessionError } from "@/lib/data/workout-sessions";
 import { resolvePlanned } from "@/lib/exercises/catalog";
@@ -76,16 +82,30 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
   // Pair every exercise with the catalog (by code; plans imported before the catalog by name).
   const { data: catalog, error: catalogError } = await supabase
     .from("exercises")
-    .select("id, code, name, aliases")
+    .select("id, code, name, aliases, type, archived")
     .limit(2000);
   if (catalogError) return { error: describeSessionError(catalogError) };
   const resolved = workout.data.exercises.map((ex) => resolvePlanned(catalog ?? [], ex));
 
-  // Order and supersets chosen in the plan review before the start (optional).
+  // Order, supersets, own sets and added exercises chosen in the plan review before the start (optional).
   const layout = parseLayout(formData.get("layout"), workout.data.exercises.length);
-  const position = new Map(
-    layout?.map((l, i) => [l.plan_index, { order: i, superset: l.superset, sets: l.sets }]) ?? [],
-  );
+  const position = new Map<number, { order: number; superset: string | null; sets?: PlannedSet[] }>();
+  const added: { order: number; superset: string | null; exercise: { id: string; name: string }; plan: PlannedExercise }[] = [];
+  for (const [i, l] of (layout ?? []).entries()) {
+    if ("plan_index" in l) {
+      position.set(l.plan_index, { order: i, superset: l.superset, sets: l.sets });
+      continue;
+    }
+    const exercise = (catalog ?? []).find((e) => e.id === l.added.exercise_id);
+    // Only exercises from my catalog, with a plan of the same type.
+    if (!exercise || exercise.type !== l.added.plan.type) continue;
+    added.push({
+      order: i,
+      superset: l.superset,
+      exercise,
+      plan: { ...l.added.plan, exercise_id: exercise.code, name: exercise.name },
+    });
+  }
 
   const { data: session, error: sessionError } = await supabase
     .from("workout_sessions")
@@ -100,8 +120,8 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
     .single();
   if (sessionError) return { error: describeSessionError(sessionError) };
 
-  const { error: exercisesError } = await supabase.from("session_exercises").insert(
-    workout.data.exercises.map((ex, i) => ({
+  const { error: exercisesError } = await supabase.from("session_exercises").insert([
+    ...workout.data.exercises.map((ex, i) => ({
       user_id: user.id,
       session_id: session.id,
       plan_index: i,
@@ -112,7 +132,19 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
       name: resolved[i]?.name ?? ex.name,
       exercise_id: resolved[i]?.id ?? null,
     })),
-  );
+    // Added before the start: like an exercise added in the gym (no plan_index, own plan).
+    ...added.map((a) => ({
+      user_id: user.id,
+      session_id: session.id,
+      plan_index: null,
+      added_plan: a.plan,
+      sort_order: a.order,
+      superset: a.superset,
+      type: a.plan.type,
+      name: a.exercise.name,
+      exercise_id: a.exercise.id,
+    })),
+  ]);
   if (exercisesError) {
     await supabase.from("workout_sessions").delete().eq("id", session.id);
     return { error: describeSessionError(exercisesError) };
@@ -126,16 +158,26 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
 
 const layoutSchema = z
   .array(
-    z.object({
-      plan_index: z.number().int().min(0),
-      superset: z.string().max(10).nullable(),
-      /** My own sets for a strength exercise (the trainer's plan stays as it is). */
-      sets: z.array(plannedSetSchema).min(1).max(20).optional(),
-    }),
+    z.union([
+      z.object({
+        plan_index: z.number().int().min(0),
+        superset: z.string().max(10).nullable(),
+        /** My own sets for a strength exercise (the trainer's plan stays as it is). */
+        sets: z.array(plannedSetSchema).min(1).max(20).optional(),
+      }),
+      /** Exercise added before the start (not in the trainer's plan). */
+      z.object({
+        added: z.object({ exercise_id: uuid, plan: plannedExerciseSchema }),
+        superset: z.string().regex(/^[A-Z]$/).nullable(),
+      }),
+    ]),
   )
-  .max(60);
+  .max(80);
 
-/** `[{plan_index, superset}]` in the new order; null when missing or not a permutation of the plan. */
+/**
+ * Entries in the new order: every plan exercise once (`plan_index`) plus up to 20 added ones;
+ * null when missing or the plan exercises are not a permutation of the plan.
+ */
 function parseLayout(raw: FormDataEntryValue | null, count: number) {
   if (typeof raw !== "string" || !raw) return null;
   let json: unknown;
@@ -145,8 +187,10 @@ function parseLayout(raw: FormDataEntryValue | null, count: number) {
     return null;
   }
   const parsed = layoutSchema.safeParse(json);
-  if (!parsed.success || parsed.data.length !== count) return null;
-  const seen = new Set(parsed.data.map((l) => l.plan_index));
+  if (!parsed.success) return null;
+  const planned = parsed.data.flatMap((l) => ("plan_index" in l ? [l.plan_index] : []));
+  if (planned.length !== count || parsed.data.length - count > 20) return null;
+  const seen = new Set(planned);
   if (seen.size !== count || [...seen].some((i) => i >= count)) return null;
   return parsed.data;
 }
