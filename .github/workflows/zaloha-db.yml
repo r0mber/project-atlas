@@ -1,0 +1,63 @@
+# Nightly backup of the production Supabase database (docs/ZALOHY.md).
+# The repo is public, so the dump is encrypted before it is stored as a workflow artifact.
+name: Záloha databáze
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # every day 02:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check secrets
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::Missing SUPABASE_DB_URL or BACKUP_PASSPHRASE repository secret (docs/ZALOHY.md)."
+            exit 1
+          fi
+
+      - name: Install pg_dump 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump and encrypt
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          PG=/usr/lib/postgresql/17/bin
+          STAMP=$(date -u +%Y-%m-%d)
+          mkdir -p out
+          # App tables: schema, RLS policies, grants and data. Supabase already has the public schema.
+          $PG/pg_dump "$DB_URL" --schema=public --no-owner --format=plain \
+            | sed '/^CREATE SCHEMA public;$/d' > out/public.sql
+          # Login account, so restored rows keep their user_id.
+          $PG/pg_dump "$DB_URL" --data-only --table=auth.users --no-owner > out/auth-users.sql
+          grep -c "^COPY public\." out/public.sql | xargs -I{} echo "Tables with data: {}"
+          tar -czf - -C out . | gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" \
+            --symmetric --cipher-algo AES256 -o "atlas-zaloha-$STAMP.tar.gz.gpg"
+          rm -rf out
+          ls -l atlas-zaloha-*.gpg
+
+      - name: Store as artifact (90 days)
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-zaloha-${{ github.run_id }}
+          path: atlas-zaloha-*.tar.gz.gpg
+          retention-days: 90
+          if-no-files-found: error
