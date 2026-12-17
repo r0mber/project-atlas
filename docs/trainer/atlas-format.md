@@ -36,6 +36,7 @@ SilovýCvik = {
   "rest_s": integer?,                   // pauza po sérii, 0–900 s
   "per_side": boolean?,                 // opakování na stranu
   "notes": string?,                     // max 500
+  "challenge": Výzva?,                  // volitelná výzva (nejvýš 2 na trénink), viz níže
   "sets": [ Série ]                     // 1–20
 }
 
@@ -59,8 +60,29 @@ Kardio = {
   "distance_km": number?,
   "intensity": string?,                 // např. "zóna 2"
   "target_hr": { "min": integer, "max": integer }?,
-  "notes": string?
+  "notes": string?,
+  "challenge": Výzva?
 }
+
+Výzva = {
+  "id": string,                         // tvůj kód výzvy, max 80, např. "drep-ciste-5"
+  "title": string,                      // krátký název, max 80
+  "text": string,                       // co mám udělat, max 400
+  "reveal": "start" | { "after_set": integer },   // kdy se ukáže: na začátku cviku, nebo po n-té pracovní sérii; výchozí "start"
+  "goal": Cíl,
+  "xp": integer                         // 20–100
+}
+
+Cíl (podle "type"):
+  { "type": "set_reps", "set": integer | "last", "reps_gte": integer, "weight_kg_gte": number? }  // daná série aspoň tolik opakování (a kg)
+  { "type": "all_sets", "reps_gte": integer?, "weight_kg_gte": number?, "no_issues": boolean? }  // všechny pracovní série (no_issues = bez problému v sérii)
+  { "type": "total_reps", "gte": integer }        // součet opakování ve všech pracovních sériích
+  { "type": "hold_s", "gte": integer }            // nejdelší výdrž v sekundách
+  { "type": "rest_max_s", "lte": integer }        // všechny pauzy mezi sériemi cviku nejvýš tolik s
+  { "type": "rpe_max", "lte": number }            // všechny pracovní série RPE nejvýš tolik
+  { "type": "rpe_reps", "reps_gte": integer, "rpe_lte": number }   // aspoň jedna série s tolika opakováními při RPE nejvýš tolik
+  { "type": "cardio", "duration_min_gte": number?, "distance_km_gte": number? }
+  { "type": "manual" }                            // vyhodnotím sám tlačítkem Splnil / Nesplnil
 
 NovýCvik = {
   "exercise_id": string,                // nový kód: malá písmena bez diakritiky, číslice a pomlčky, např. "landmine-press"
@@ -71,6 +93,11 @@ NovýCvik = {
 }
 ```
 `?` = volitelné, klíč vynech úplně (nepiš `null`, kromě `weight_kg`).
+
+## Výzvy
+- Výzva je malý volitelný bonus uvnitř plánu. **Nikdy kvůli ní neměň cviky, série, opakování, váhy ani objem.** Cíl musí jít splnit tím, co v plánu už je.
+- U hlavních cviků jen cíle na techniku a kontrolu (`all_sets` s `no_issues`, `rpe_max`, `rpe_reps`, `rest_max_s`), ne na víc kg nebo opakování nad plán.
+- Nejvýš 2 výzvy na trénink. Nesplnění mě nic nestojí. Když něco bolí, výzvu přeskočím.
 
 ## Číselník cviků
 - Každý cvik v plánu má `exercise_id` = kód z `atlas-cviky.md` a `name` = název z té tabulky. `type` musí sedět s typem v číselníku.
@@ -93,7 +120,7 @@ NovýCvik = {
   "exercises": [
     { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
       "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?, "added"?, "superset"?,
-      "adjusted_sets"?: [ Série ],
+      "adjusted_sets"?: [ Série ], "challenge"?: VýsledekVýzvy,
       "sets": [ { "kind", "planned": Série | null, "reps", "duration_s"?, "weight_kg", "rpe"?,
                   "rest_s"?, "rest_planned_s"?, "note"?, "skipped"?, "skip_reason"?, "issues"?, "records"? } ],
       "notes"? },
@@ -102,8 +129,13 @@ NovýCvik = {
   ],
   "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
   "session_rpe": 1–10 | null,
-  "notes": string?
+  "notes": string?,
+  "game"?: { "xp": integer, "level": integer, "title": string, "total_xp": integer, "streak_weeks": integer,
+             "badges": [ { "code": string, "name": string } ] }
 }
+
+VýsledekVýzvy = { "id", "title", "xp", "result": "completed" | "failed" | "not_reached" | "void",
+                  "value"?: { … co appka naměřila }, "revealed_at": ISO | null, "xp_awarded": integer }
 ```
 - `planned` je to, co bylo v plánu od tebe, `null` znamená sérii navíc, kterou jsem přidal sám.
 - `adjusted_sets`: před tréninkem jsem si u cviku upravil série, opakování nebo kg (např. jsem přidal váhu nebo sérii). Tvůj plán zůstává v `planned`, tohle je jen to, co jsem si sám připravil. Chybí = šel jsem podle tvého plánu.
@@ -123,4 +155,52 @@ NovýCvik = {
 - `rest_s` u série je skutečná pauza po ní, v sekundách, až do další série celého tréninku. U poslední série cviku je to tedy pauza před dalším cvikem (přechod). U kardia `rest_s` = pauza po něm. `null` = poslední věc v tréninku.
 - Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.
 - `rest_planned_s` je pauza, kterou určil plán (ze série, jinak z cviku, jinak 90 s), pro srovnání.
+- `challenge` u cviku: jak dopadla tvoje výzva. `completed` splněno, `failed` nesplněno, `not_reached` cvik jsem vynechal nebo jsem k výzvě nedošel, `void` cvik jsem nahradil (výzva neplatí). `revealed_at` = kdy se mi ukázala.
+- `game`: kolik XP jsem za trénink dostal, úroveň a týdenní série po něm a odznaky, které jsem tím získal. Jen pro informaci: **plán podle toho neupravuj.**
 - `rest_summary`: průměrná pauza mezi sériemi (i mezi cviky jedné supersérie), průměrná pauza mezi cviky a součet všech pauz v minutách.
+
+# Odznaky `atlas.badges/v1`
+
+Katalog odznaků pro gamifikaci. Přes konektor: `get_badges` (katalog + co mám získané a jak daleko jsem), `upsert_badges` (přidá nové nebo upraví existující podle `code`). Nic se nemaže: odznak vyřadíš s `"active": false`. Před zápisem se mě zeptej.
+
+```
+{
+  "schema": "atlas.badges/v1",
+  "badges": [
+    {
+      "code": string,                   // malá písmena bez diakritiky, číslice a pomlčky, max 60
+      "name": string,                   // max 60
+      "description": string,            // max 200
+      "icon": string?,                  // název ikony lucide (např. "trophy", "flame", "dumbbell"), jinak "award"
+      "tier": "bronze" | "silver" | "gold",
+      "xp": integer,                    // 0–200
+      "hidden": boolean?,               // tajný: do získání se ukazuje jako "???"
+      "active": boolean?,               // false = vyřazený
+      "rule": Pravidlo
+    }
+  ]
+}
+
+Pravidlo (podle "type"; vše se počítá z celé historie):
+  { "type": "workouts_total", "gte": n }                     // počet tréninků
+  { "type": "streak_weeks", "gte": n }                       // nejdelší týdenní série
+  { "type": "level", "gte": n }                              // úroveň
+  { "type": "e1rm", "exercise_id": kód, "gte": kg }          // nejlepší odhad 1RM
+  { "type": "e1rm_bw", "exercise_id": kód, "gte": násobek }   // 1RM / poslední tělesná váha
+  { "type": "e1rm_sum", "exercise_ids": [kódy], "gte": kg }   // součet 1RM více cviků (2–10)
+  { "type": "weight", "exercise_id": kód, "gte": kg, "reps_gte": n? }   // váha aspoň na n opakování (výchozí 1)
+  { "type": "reps", "exercise_id": kód, "gte": n, "weight_kg_gte": kg? } // opakování v jedné sérii
+  { "type": "hold_s", "exercise_id": kód, "gte": s }         // nejdelší výdrž
+  { "type": "group_sets_total", "group": partie, "gte": n }  // pracovní série partie celkem
+  { "type": "group_level", "group": partie, "gte": n }       // úroveň partie = floor(√(série/10))
+  { "type": "tonnage_total", "gte": kg, "group": partie? }   // zvednuto celkem (kg × opakování)
+  { "type": "records_total", "gte": n }                      // osobní rekordy celkem
+  { "type": "adherence_streak", "gte": n }                   // tréninky po sobě se 100% plněním plánu
+  { "type": "challenges_completed", "gte": n }               // splněné výzvy
+  { "type": "cardio_minutes_total", "gte": min }
+  { "type": "clean_sets_total", "gte": n }                   // pracovní série bez problému (issues)
+  { "type": "comeback", "days_gte": n }                      // návrat po aspoň n dnech pauzy
+  { "type": "workout_time", "before": "HH:MM"?, "after": "HH:MM"?, "count": n }  // tréninky začaté před/po čase
+  { "type": "all" | "any", "rules": [ Pravidlo ] }           // kombinace (všechna / aspoň jedno)
+```
+Partie (`group`): `chest`, `back`, `shoulders`, `arms`, `legs`, `glutes`, `core`, `full_body`, `cardio`.

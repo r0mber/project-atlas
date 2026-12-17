@@ -1,6 +1,7 @@
 import { PROTOCOL_SCHEMA_ID, type Protocol } from "@/lib/schemas/protocol";
 import { exerciseStatus, plannedSet, restAfter, restSummary, restTimeline, setsOf } from "./logic";
 import type { RecordKind } from "./records";
+import { evaluateChallenge } from "@/lib/game/challenges";
 import type { WorkoutSession } from "./types";
 
 const optional = (value: string | null | undefined) => (value ? value : undefined);
@@ -19,10 +20,12 @@ export function buildProtocol(
   session: WorkoutSession,
   daysSinceLast: number | null,
   records?: Map<string, RecordKind[]>,
+  game?: Protocol["game"],
 ): Protocol {
   const finishedAt = session.finishedAt ?? new Date().toISOString();
   const durationMin = Math.max(0, Math.round((Date.parse(finishedAt) - Date.parse(session.startedAt)) / 60000));
   const rests = restTimeline(session.exercises, session.sets);
+  const restsS = new Map([...rests].map(([id, r]) => [id, r.restS]));
 
   return {
     schema: PROTOCOL_SCHEMA_ID,
@@ -54,6 +57,7 @@ export function buildProtocol(
         skip_note: ex.skipped ? optional(ex.skipNote) : undefined,
         pain: optional(ex.pain),
         notes: optional(ex.notes),
+        challenge: challengeOf(ex),
       };
       if (ex.plan.type === "cardio") {
         return {
@@ -91,7 +95,22 @@ export function buildProtocol(
     rest_summary: restSummary(rests),
     session_rpe: session.sessionRpe,
     notes: optional(session.notes),
+    game,
   };
+
+  function challengeOf(ex: WorkoutSession["exercises"][number]) {
+    const o = evaluateChallenge(ex, session.sets, { final: session.status !== "in_progress", restsS });
+    if (!o || o.result === "pending") return undefined;
+    return {
+      id: o.challenge.id,
+      title: o.challenge.title,
+      xp: o.challenge.xp,
+      result: o.result,
+      value: Object.keys(o.value).length ? o.value : undefined,
+      revealed_at: ex.challengeRevealedAt,
+      xp_awarded: o.xp,
+    };
+  }
 }
 
 /** Planned set as the trainer planned it (or as the replacement was planned in the gym). */

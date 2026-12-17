@@ -47,6 +47,7 @@ Plán **není týdenní rozvrh**, ale fronta příštích tréninků. Obvykle 1 
 | `per_side` | bool | opakování na každou stranu |
 | `notes` | text | technika, upozornění |
 | `sets` | pole | 1–20 sérií |
+| `challenge` | objekt | volitelná výzva od trenéra (i u kardia), nejvýš 2 na trénink; formát v `docs/trainer/atlas-format.md`, spec `docs/features/19-gamifikace.md` |
 
 Série:
 
@@ -143,9 +144,15 @@ Vznikne po tréninku, export je na obrazovce Souhrn (`/historie/[id]`, viz `docs
     "total_min": 26                      // součet všech pauz
   },
   "session_rpe": 7,                      // celková náročnost tréninku
-  "notes": "Celkově dobré, na konci únava."
+  "notes": "Celkově dobré, na konci únava.",
+  "game": {                              // volitelné, když je hra zapnutá (spec 19)
+    "xp": 148, "level": 2, "title": "Začátečník", "total_xp": 420, "streak_weeks": 1,
+    "badges": [{ "code": "prvni-krok", "name": "První krok" }]
+  }
 }
 ```
+
+U cviku může být `challenge`: výsledek výzvy z plánu (`id`, `title`, `xp`, `result` completed | failed | not_reached | void, `value`, `revealed_at`, `xp_awarded`).
 
 ### Pauzy
 

@@ -26,6 +26,9 @@ import { DeleteWorkout } from "./delete-button";
 import { EditTimes } from "./edit-times";
 import { ExportPanel } from "./export-panel";
 import { SummaryView } from "./summary-view";
+import { getGame } from "@/lib/data/game";
+import { protocolGame } from "@/lib/game/engine";
+import { SessionGamePage } from "./game-page";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
 
@@ -42,13 +45,17 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const [days, history, past, catalog, review] = await Promise.all([
+  const [days, history, past, catalog, review, game] = await Promise.all([
     getDaysSinceLast(session),
     getProgressSets(),
     getPastSessions(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
+    getGame(),
   ]);
+  const state = game.ok ? game.value : null;
+  const sessionGame = state?.settings.enabled ? state.sessions.get(session.id) : undefined;
+  const latest = state ? [...state.sessions.values()].at(-1)?.sessionId === session.id : false;
   // Records against the workouts before this one; left out when history can't be read.
   let records: ReturnType<typeof sessionRecords> | undefined;
   if (history.ok && catalog.ok) {
@@ -57,7 +64,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
     for (const s of history.value) if (Date.parse(s.startedAt) < before) addToBook(book, s.key, s);
     records = sessionRecords(session.exercises, session.sets, book, catalog.value);
   }
-  const protocol = buildProtocol(session, days.ok ? days.value : null, records);
+  const protocol = buildProtocol(session, days.ok ? days.value : null, records, protocolGame(state, session.id));
   const rest = protocol.rest_summary?.between_sets_avg_s;
   const summary =
     history.ok && past.ok && catalog.ok
@@ -71,6 +78,14 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         })
       : null;
   const json = JSON.stringify(protocol, null, 2);
+  const gamePage = query.stranka === "xp" && !!sessionGame && !!state;
+  const tabHref = (xp: boolean) => {
+    const q = new URLSearchParams();
+    if (query.hotovo) q.set("hotovo", "1");
+    if (xp) q.set("stranka", "xp");
+    const s = q.toString();
+    return `/historie/${session.id}${s ? `?${s}` : ""}`;
+  };
   const text = protocolToText(protocol);
 
   return (
@@ -101,6 +116,43 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           </p>
         ) : null}
 
+        {sessionGame ? (
+          <nav aria-label="Stránky souhrnu" className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1">
+            <Link
+              href={tabHref(false)}
+              replace
+              scroll={false}
+              aria-current={!gamePage ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold",
+                !gamePage ? "bg-brand-gradient text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              Vysvědčení
+            </Link>
+            <Link
+              href={tabHref(true)}
+              replace
+              scroll={false}
+              aria-current={gamePage ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold",
+                gamePage ? "bg-brand-gradient text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              XP a postup
+              <span className={cn("rounded-full px-1.5 text-xs", gamePage ? "bg-black/15" : "bg-primary/15 text-primary")}>
+                +{sessionGame.xp.total}
+              </span>
+            </Link>
+          </nav>
+        ) : null}
+        {!game.ok ? <ErrorBox text={game.error} /> : null}
+
+        {gamePage && sessionGame && state ? (
+          <SessionGamePage state={state} game={sessionGame} latest={latest} />
+        ) : (
+        <>
         {summary ? (
           <SummaryView summary={summary} />
         ) : (
@@ -136,6 +188,8 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         </p>
 
         <DeleteWorkout id={session.id} />
+        </>
+        )}
       </div>
     </>
   );

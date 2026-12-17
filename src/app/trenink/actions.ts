@@ -221,6 +221,10 @@ const exercisePatchSchema = z
     skipNote: z.string().trim().max(300).nullable(),
     pain: z.string().trim().max(300).nullable(),
     notes: z.string().trim().max(500).nullable(),
+    /** The coach's challenge was shown (stores the time on the server). */
+    challengeRevealed: z.literal(true),
+    /** Manual challenge: confirmed done (true), not done (false) or undecided (null). */
+    challengeManual: z.boolean().nullable(),
     cardio: z.object({
       durationMin: z.number().min(0).max(600).nullable(),
       distanceKm: z.number().min(0).max(300).nullable(),
@@ -251,6 +255,8 @@ export async function updateExercise(id: string, patch: ExercisePatch): Promise<
   if (p.skipNote !== undefined) row.skip_note = p.skipNote || null;
   if (p.pain !== undefined) row.pain = p.pain || null;
   if (p.notes !== undefined) row.notes = p.notes || null;
+  if (p.challengeRevealed) row.challenge_revealed_at = new Date().toISOString();
+  if (p.challengeManual !== undefined) row.challenge_manual = p.challengeManual;
   if (p.cardio) {
     row.duration_min = p.cardio.durationMin;
     row.distance_km = p.cardio.distanceKm;

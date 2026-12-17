@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, Settings, TrendingUp } from "lucide-react";
+import { CalendarDays, House, Settings, TrendingUp, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AtlasWordmark } from "@/components/atlas-logo";
 
@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/", label: "Domů", icon: House },
   { href: "/historie", label: "Historie", icon: CalendarDays },
   { href: "/progres", label: "Progres", icon: TrendingUp },
+  { href: "/profil", label: "Profil", icon: Trophy },
   { href: "/nastaveni", label: "Nastavení", icon: Settings },
 ] as const;
 
@@ -24,7 +25,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Hlavní navigace"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {ITEMS.map(({ href, label, icon: Icon }) => (
         <Link

@@ -25,40 +25,43 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const SESSION_COLUMNS =
   "id, planned_workout_id, title, workout, status, started_at, finished_at, checkin, session_rpe, notes";
 const EXERCISE_COLUMNS =
-  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain, added_plan, superset, adjusted_plan";
+  "id, plan_index, sort_order, type, name, replaced_with, skipped, notes, duration_min, distance_km, avg_hr, max_hr, cardio_done_at, exercise_id, replaced_exercise_id, replacement, skip_reason, skip_note, pain, added_plan, superset, adjusted_plan, challenge_revealed_at, challenge_manual";
 const SET_COLUMNS =
   "id, exercise_id, planned_index, kind, reps, duration_s, weight_kg, rpe, note, completed_at, skipped, skip_reason, issues";
 
 const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
-/** Loads a session with its exercises and sets. `id` null = the running one. */
-async function loadSession(id: string | null): Promise<Result<WorkoutSession | null>> {
+type SessionRow = {
+  id: string;
+  planned_workout_id: string | null;
+  title: string;
+  workout: unknown;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  checkin: unknown;
+  session_rpe: number | string | null;
+  notes: string | null;
+};
+// Rows as Supabase returns them for EXERCISE_COLUMNS / SET_COLUMNS.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyRow = Record<string, any>;
+type CatalogRef = { id: string; code: string; name: string; aliases: string[] };
+
+async function loadCatalogRefs(): Promise<Result<CatalogRef[]>> {
   const { supabase } = await db();
-
-  let query = supabase.from("workout_sessions").select(SESSION_COLUMNS);
-  query = id ? query.eq("id", id) : query.eq("status", "in_progress");
-  const { data: row, error } = await query.maybeSingle();
-  if (error) return { ok: false, error: describeSessionError(error) };
-  if (!row) return { ok: true, value: null };
-
-  const workout = plannedWorkoutSchema.safeParse(row.workout);
-  if (!workout.success) return { ok: false, error: "Uložený trénink má neplatný formát." };
-
-  const [exercisesRes, setsRes] = await Promise.all([
-    supabase.from("session_exercises").select(EXERCISE_COLUMNS).eq("session_id", row.id).order("sort_order"),
-    supabase.from("session_sets").select(SET_COLUMNS).eq("session_id", row.id).order("completed_at"),
-  ]);
-  if (exercisesRes.error) return { ok: false, error: describeSessionError(exercisesRes.error) };
-  if (setsRes.error) return { ok: false, error: describeSessionError(setsRes.error) };
-
   // Catalog exercises the workout points to. Links lost (catalog emptied, or workouts from
   // before the catalog) are found again by name, so the protocol still carries exercise_id.
-  const { data: catalogRows, error: catalogError } = await supabase
-    .from("exercises")
-    .select("id, code, name, aliases")
-    .limit(2000);
-  if (catalogError) return { ok: false, error: describeSessionError(catalogError) };
-  const catalog = (catalogRows ?? []).map((r) => ({ ...r, aliases: (r.aliases ?? []) as string[] }));
+  const { data, error } = await supabase.from("exercises").select("id, code, name, aliases").limit(2000);
+  if (error) return { ok: false, error: describeSessionError(error) };
+  return { ok: true, value: (data ?? []).map((r) => ({ ...r, aliases: (r.aliases ?? []) as string[] })) };
+}
+
+/** Builds a WorkoutSession from its rows; null when the stored workout is not valid. */
+function assembleSession(row: SessionRow, exerciseRows: AnyRow[], setRows: AnyRow[], catalog: CatalogRef[]) {
+  const workout = plannedWorkoutSchema.safeParse(row.workout);
+  if (!workout.success) return null;
+
   const refs = new Map<string, ExerciseRef>(catalog.map((r) => [r.id, { id: r.id, code: r.code, name: r.name }]));
   const ref = (id: string | null, name?: string | null): ExerciseRef | null => {
     if (id && refs.has(id)) return refs.get(id)!;
@@ -67,7 +70,7 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
   };
 
   const exercises: SessionExercise[] = [];
-  for (const ex of exercisesRes.data ?? []) {
+  for (const ex of exerciseRows) {
     const added = ex.plan_index === null;
     const addedPlan = added && ex.added_plan ? plannedExerciseSchema.safeParse(ex.added_plan) : null;
     const planned = added ? (addedPlan?.success ? addedPlan.data : undefined) : workout.data.exercises[ex.plan_index];
@@ -105,10 +108,13 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
         maxHr: num(ex.max_hr),
         doneAt: ex.cardio_done_at,
       },
+      challenge: added ? null : (planned.challenge ?? null),
+      challengeRevealedAt: ex.challenge_revealed_at ?? null,
+      challengeManual: ex.challenge_manual ?? null,
     });
   }
 
-  const sets: SessionSet[] = (setsRes.data ?? []).map((s) => ({
+  const sets: SessionSet[] = setRows.map((s) => ({
     id: s.id,
     exerciseId: s.exercise_id,
     plannedIndex: s.planned_index,
@@ -124,23 +130,115 @@ async function loadSession(id: string | null): Promise<Result<WorkoutSession | n
     issues: ((s.issues ?? []) as string[]).filter((i): i is SetIssue => (SET_ISSUES as readonly string[]).includes(i)),
   }));
 
-  return {
-    ok: true,
-    value: {
-      id: row.id,
-      plannedWorkoutId: row.planned_workout_id,
-      title: row.title,
-      workout: workout.data,
-      status: row.status as WorkoutSession["status"],
-      startedAt: row.started_at,
-      finishedAt: row.finished_at,
-      checkin: row.checkin as CheckIn,
-      sessionRpe: num(row.session_rpe),
-      notes: row.notes,
-      exercises,
-      sets,
-    },
+  const session: WorkoutSession = {
+    id: row.id,
+    plannedWorkoutId: row.planned_workout_id,
+    title: row.title,
+    workout: workout.data,
+    status: row.status as WorkoutSession["status"],
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    checkin: row.checkin as CheckIn,
+    sessionRpe: num(row.session_rpe),
+    notes: row.notes,
+    exercises,
+    sets,
   };
+  return session;
+}
+
+/** Loads a session with its exercises and sets. `id` null = the running one. */
+async function loadSession(id: string | null): Promise<Result<WorkoutSession | null>> {
+  const { supabase } = await db();
+
+  let query = supabase.from("workout_sessions").select(SESSION_COLUMNS);
+  query = id ? query.eq("id", id) : query.eq("status", "in_progress");
+  const { data: row, error } = await query.maybeSingle();
+  if (error) return { ok: false, error: describeSessionError(error) };
+  if (!row) return { ok: true, value: null };
+
+  const [exercisesRes, setsRes, catalog] = await Promise.all([
+    supabase.from("session_exercises").select(EXERCISE_COLUMNS).eq("session_id", row.id).order("sort_order"),
+    supabase.from("session_sets").select(SET_COLUMNS).eq("session_id", row.id).order("completed_at"),
+    loadCatalogRefs(),
+  ]);
+  if (exercisesRes.error) return { ok: false, error: describeSessionError(exercisesRes.error) };
+  if (setsRes.error) return { ok: false, error: describeSessionError(setsRes.error) };
+  if (!catalog.ok) return catalog;
+
+  const session = assembleSession(row as SessionRow, exercisesRes.data ?? [], setsRes.data ?? [], catalog.value);
+  if (!session) return { ok: false, error: "Uložený trénink má neplatný formát." };
+  return { ok: true, value: session };
+}
+
+const PAGE = 1000;
+
+/** Reads every row of a query in pages of 1000 (Supabase's default limit). */
+async function allRows(build: (from: number, to: number) => PromiseLike<{ data: AnyRow[] | null; error: { code?: string; message: string } | null }>): Promise<Result<AnyRow[]>> {
+  const out: AnyRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await build(from, from + PAGE - 1);
+    if (error) return { ok: false, error: describeSessionError(error) };
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) break;
+  }
+  return { ok: true, value: out };
+}
+
+/**
+ * Every finished workout with its exercises and sets, oldest first.
+ * Used by the game (XP, badges, attributes), which is always computed from the whole history.
+ */
+export async function getAllFinishedSessions(): Promise<Result<WorkoutSession[]>> {
+  const { supabase } = await db();
+  const [sessions, exercises, sets, catalog] = await Promise.all([
+    allRows((a, b) =>
+      supabase.from("workout_sessions").select(SESSION_COLUMNS).eq("status", "done").order("started_at").order("id").range(a, b),
+    ),
+    allRows((a, b) =>
+      supabase
+        .from("session_exercises")
+        .select(`session_id, ${EXERCISE_COLUMNS}, session:workout_sessions!session_exercises_session_id_fkey!inner(status)`)
+        .eq("session.status", "done")
+        .order("session_id")
+        .order("sort_order")
+        .order("id")
+        .range(a, b),
+    ),
+    allRows((a, b) =>
+      supabase
+        .from("session_sets")
+        .select(`session_id, ${SET_COLUMNS}, session:workout_sessions!session_sets_session_id_fkey!inner(status)`)
+        .eq("session.status", "done")
+        .order("completed_at")
+        .order("id")
+        .range(a, b),
+    ),
+    loadCatalogRefs(),
+  ]);
+  if (!sessions.ok) return sessions;
+  if (!exercises.ok) return exercises;
+  if (!sets.ok) return sets;
+  if (!catalog.ok) return catalog;
+
+  const bySession = <T extends AnyRow>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const r of rows) {
+      const list = map.get(r.session_id);
+      if (list) list.push(r);
+      else map.set(r.session_id, [r]);
+    }
+    return map;
+  };
+  const exMap = bySession(exercises.value);
+  const setMap = bySession(sets.value);
+  const out: WorkoutSession[] = [];
+  for (const row of sessions.value) {
+    const exRows = (exMap.get(row.id) ?? []).sort((a, b) => a.sort_order - b.sort_order);
+    const session = assembleSession(row as SessionRow, exRows, setMap.get(row.id) ?? [], catalog.value);
+    if (session) out.push(session);
+  }
+  return { ok: true, value: out };
 }
 
 /** The workout that is running right now, if any. */
