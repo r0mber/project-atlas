@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { ProgressSet } from "@/lib/progress/stats";
 import { matchByName, type CatalogExercise } from "@/lib/exercises/catalog";
+import { exerciseKey, type LastSet, type LastTimes } from "@/lib/workout/last-time";
 import { getCatalog } from "./exercises";
 import { describeSessionError } from "./workout-sessions";
 
@@ -119,6 +120,125 @@ export async function getWorkoutDays(): Promise<Result<WorkoutDay[]>> {
       .range(from, from + PAGE - 1);
     if (error) return { ok: false, error: describeSessionError(error) };
     for (const r of data ?? []) out.push({ id: r.id, title: r.title, startedAt: r.started_at });
+    if (!data || data.length < PAGE) break;
+  }
+  return { ok: true, value: out };
+}
+
+type LastSetRow = {
+  session_id: string;
+  kind: string;
+  reps: number | null;
+  duration_s: number | null;
+  weight_kg: number | string | null;
+  rpe: number | string | null;
+  exercise: Embedded<ExerciseRow>;
+  session: Embedded<{ started_at: string; status: string }>;
+};
+
+type LastCardioRow = ExerciseRow & {
+  session_id: string;
+  duration_min: number | string | null;
+  distance_km: number | string | null;
+  avg_hr: number | null;
+  session: Embedded<{ started_at: string; status: string }>;
+};
+
+/**
+ * For every exercise ever done: what was done on it in the latest finished workout
+ * (logged sets without skipped ones, or the cardio result). Keyed by exerciseKey().
+ */
+export async function getLastTimes(): Promise<Result<LastTimes>> {
+  await requireUser();
+  const supabase = await createClient();
+
+  const loaded = await getCatalog();
+  if (!loaded.ok) return loaded;
+  const catalog = loaded.value;
+  const codeById = new Map(catalog.map((e) => [e.id, e.code]));
+  const keyOf = (ex: ExerciseRow) =>
+    exerciseKey(
+      {
+        code: (ex.exercise_id && codeById.get(ex.exercise_id)) || null,
+        replacedCode: (ex.replaced_exercise_id && codeById.get(ex.replaced_exercise_id)) || null,
+        name: ex.name,
+        replacedWith: ex.replaced_with,
+      },
+      catalog,
+    );
+
+  const out: LastTimes = {};
+  // A later workout replaces an earlier one, so compare start times.
+  const newer = (key: string, startedAt: string) => !out[key] || out[key].startedAt < startedAt;
+
+  // Strength: sets grouped by exercise, the newest workout wins.
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("session_sets")
+      .select(
+        "session_id, kind, reps, duration_s, weight_kg, rpe, completed_at, " +
+          "exercise:session_exercises!session_sets_exercise_id_fkey!inner(name, replaced_with, type, skipped, exercise_id, replaced_exercise_id), " +
+          "session:workout_sessions!session_sets_session_id_fkey!inner(started_at, status)",
+      )
+      .eq("session.status", "done")
+      .eq("exercise.type", "strength")
+      .eq("skipped", false)
+      .order("completed_at")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, error: describeSessionError(error) };
+
+    for (const row of (data ?? []) as unknown as LastSetRow[]) {
+      const ex = one(row.exercise);
+      const session = one(row.session);
+      if (!ex || !session) continue;
+      const key = keyOf(ex);
+      const set = {
+        kind: row.kind as LastSet["kind"],
+        reps: num(row.reps),
+        durationS: num(row.duration_s),
+        weightKg: num(row.weight_kg),
+        rpe: num(row.rpe),
+      };
+      const current = out[key];
+      if (current?.sessionId === row.session_id && current.type === "strength") current.sets.push(set);
+      else if (newer(key, session.started_at)) {
+        out[key] = { type: "strength", sessionId: row.session_id, startedAt: session.started_at, sets: [set] };
+      }
+    }
+    if (!data || data.length < PAGE) break;
+  }
+
+  // Cardio: the result is stored on the exercise itself.
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("session_exercises")
+      .select(
+        "session_id, name, replaced_with, type, skipped, exercise_id, replaced_exercise_id, duration_min, distance_km, avg_hr, " +
+          "session:workout_sessions!session_exercises_session_id_fkey!inner(started_at, status)",
+      )
+      .eq("session.status", "done")
+      .eq("type", "cardio")
+      .eq("skipped", false)
+      .not("cardio_done_at", "is", null)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, error: describeSessionError(error) };
+
+    for (const row of (data ?? []) as unknown as LastCardioRow[]) {
+      const session = one(row.session);
+      if (!session) continue;
+      const key = keyOf(row);
+      if (!newer(key, session.started_at)) continue;
+      out[key] = {
+        type: "cardio",
+        sessionId: row.session_id,
+        startedAt: session.started_at,
+        durationMin: num(row.duration_min),
+        distanceKm: num(row.distance_km),
+        avgHr: row.avg_hr,
+      };
+    }
     if (!data || data.length < PAGE) break;
   }
   return { ok: true, value: out };

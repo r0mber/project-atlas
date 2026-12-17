@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { Check, Copy, FileJson, Share2 } from "lucide-react";
+import { Check, Copy, Download, FileJson, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type Copied = "json" | "text" | null;
@@ -31,6 +31,24 @@ export function ExportPanel({ json, text, title }: { json: string; text: string;
     }
   }
 
+  /** Saves the protocol as a .json file (Downloads on the phone), named by the workout date. */
+  function download() {
+    setError(null);
+    try {
+      const date = (JSON.parse(json) as { date?: string }).date ?? new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `atlas-protokol-${date}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Stažení se nepovedlo. Zkus „Kopírovat JSON“.");
+    }
+  }
+
   async function copy(kind: Exclude<Copied, null>) {
     setError(null);
     try {
@@ -47,7 +65,7 @@ export function ExportPanel({ json, text, title }: { json: string; text: string;
       <div className="flex flex-col gap-1">
         <h2 className="font-heading text-lg font-bold">Protokol pro trenéra</h2>
         <p className="text-sm text-muted-foreground">
-          Pošli ho do Claude projektu Osobní trenér. Nejlíp „Sdílet“ → Claude, nebo zkopíruj a vlož do nové konverzace.
+          Pošli ho do Claude projektu Osobní trenér. Nejlíp „Sdílet“ → Claude, nebo zkopíruj a vlož do nové konverzace, případně stáhni soubor a přilož ho.
         </p>
       </div>
 
@@ -69,6 +87,10 @@ export function ExportPanel({ json, text, title }: { json: string; text: string;
         <Button variant="secondary" onClick={() => copy("text")} className="h-12 rounded-full font-semibold">
           {copied === "text" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {copied === "text" ? "Zkopírováno" : "Kopírovat text"}
+        </Button>
+        <Button variant="secondary" onClick={download} className="col-span-2 h-12 rounded-full font-semibold">
+          <Download aria-hidden="true" />
+          Stáhnout jako soubor .json
         </Button>
       </div>
 

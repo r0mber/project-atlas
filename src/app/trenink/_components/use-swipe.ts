@@ -9,7 +9,9 @@ const MAX_DURATION_MS = 800;
 
 /**
  * Horizontal swipe on touch screens. Spread the returned handlers on an element.
- * Mostly-vertical moves (scrolling) and gestures that start in a text field are ignored.
+ * Ignored: mostly-vertical moves (scrolling), gestures that start in a form field or [data-no-swipe],
+ * and gestures that start inside a horizontally scrollable row (e.g. the RPE buttons), which the
+ * finger is scrolling, not swiping.
  */
 export function useSwipe(onSwipe: (direction: Direction) => void) {
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -21,7 +23,11 @@ export function useSwipe(onSwipe: (direction: Direction) => void) {
   return {
     onTouchStart(e: React.TouchEvent) {
       const target = e.target as HTMLElement;
-      if (e.touches.length !== 1 || target.closest("input, textarea, select, [data-no-swipe]")) {
+      if (
+        e.touches.length !== 1 ||
+        target.closest("input, textarea, select, [data-no-swipe]") ||
+        inHorizontalScroller(target, e.currentTarget as HTMLElement)
+      ) {
         start.current = null;
         return;
       }
@@ -40,4 +46,15 @@ export function useSwipe(onSwipe: (direction: Direction) => void) {
       callback.current(dx < 0 ? "left" : "right");
     },
   };
+}
+
+/** True when an element between target and root (inclusive of target) can scroll sideways. */
+function inHorizontalScroller(target: HTMLElement, root: HTMLElement): boolean {
+  for (let el: HTMLElement | null = target; el && el !== root; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const overflow = getComputedStyle(el).overflowX;
+      if (overflow === "auto" || overflow === "scroll") return true;
+    }
+  }
+  return false;
 }
