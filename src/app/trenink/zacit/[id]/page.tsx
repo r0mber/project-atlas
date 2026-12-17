@@ -6,7 +6,7 @@ import { getQueue } from "@/lib/data/planned-workouts";
 import { getActiveSession } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
 import { getLastTimes } from "@/lib/data/progress";
-import { countLabel, summarizeExercise } from "@/lib/format-plan";
+import { countLabel } from "@/lib/format-plan";
 import { exerciseKey, lastTimeSummary } from "@/lib/workout/last-time";
 import { PlanReview, type PlanRow } from "./plan-review";
 
@@ -36,9 +36,10 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
       planGroup: group,
       group,
       name: ex.name,
-      cardio: ex.type === "cardio",
-      today: summarizeExercise(ex),
+      plan: ex,
+      sets: null,
       last: last ? lastTimeSummary(last) : null,
+      lastSets: last?.type === "strength" ? last.sets : null,
     };
   });
 

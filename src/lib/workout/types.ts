@@ -45,6 +45,8 @@ export type SessionExercise = {
   replacedExercise: ExerciseRef | null;
   /** Planned sets of the replacement, chosen in the gym. */
   replacement: PlannedExercise | null;
+  /** My own sets / reps / kg set up before the start; `original` stays the trainer's plan. */
+  adjusted: PlannedExercise | null;
   skipped: boolean;
   skipReason: SkipReason | null;
   skipNote: string | null;

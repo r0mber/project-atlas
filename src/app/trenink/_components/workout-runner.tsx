@@ -363,7 +363,7 @@ export function WorkoutRunner({
     patchExercise(
       current,
       { replacement: null },
-      { plan: current.original, replacement: null, replacedWith: null, replacedExercise: null },
+      { plan: current.adjusted ?? current.original, replacement: null, replacedWith: null, replacedExercise: null },
       "replace",
     );
   }
@@ -383,6 +383,7 @@ export function WorkoutRunner({
       replacedWith: null,
       replacedExercise: null,
       replacement: null,
+      adjusted: null,
       skipped: false,
       skipReason: null,
       skipNote: null,
