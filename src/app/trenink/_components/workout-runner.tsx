@@ -57,7 +57,7 @@ import { SkipSheet, type SkipChoice } from "./skip-sheet";
 import { useSwipe } from "./use-swipe";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
-import { lastTimeSummary, sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
+import { lastTimeSummary, sessionExerciseKey, type Averages, type LastTimes } from "@/lib/workout/last-time";
 import { RECORD_LABEL, sessionRecords, type RecordBook, type RecordKind } from "@/lib/workout/records";
 import { PainSheet } from "./pain-sheet";
 
@@ -73,6 +73,7 @@ export function WorkoutRunner({
   catalog: initialCatalog,
   lastTimes,
   recordBook,
+  averages,
 }: {
   session: WorkoutSession;
   catalog: CatalogExercise[];
@@ -80,6 +81,8 @@ export function WorkoutRunner({
   lastTimes: LastTimes | null;
   /** Bests from earlier workouts; null = could not be loaded (then no records are shown). */
   recordBook: RecordBook | null;
+  /** Average of the last 6 weeks per exercise; null = could not be loaded. */
+  averages: Averages | null;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
   const [exercises, setExercises] = useState(session.exercises);
@@ -560,6 +563,7 @@ export function WorkoutRunner({
         {lastTimes ? (
           <LastTimeCard
             last={lastTimes[sessionExerciseKey(current, catalog)]}
+            average={averages?.[sessionExerciseKey(current, catalog)]}
             now={session.startedAt}
             exercise={current}
             sets={sets}
