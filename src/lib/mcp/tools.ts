@@ -359,7 +359,7 @@ export function registerCoachTools(server: McpServer) {
     {
       title: "Tělesná váha",
       description:
-        "Body weight from workout check-ins, one reading per day, oldest first, with a smoothed trend " +
+        "Body weight from workout check-ins and weigh-ins the athlete entered in the app, one reading per day (the latest that day), oldest first, with a smoothed trend " +
         "(about 7-day moving average) and the trend change over 7 and 30 days. Optional date range.",
       inputSchema: z.object(rangeShape),
       annotations: { readOnlyHint: true },
