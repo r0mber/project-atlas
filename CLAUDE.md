@@ -30,7 +30,7 @@ Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. 
 - Appku používá jen jeden člověk. Přístup hlídá `src/proxy.ts` (dřív middleware) + allowlist `ALLOWED_EMAILS`.
 - Každá serverová stránka nebo akce, která sahá na data, volá `requireUser()` z `src/lib/auth.ts`.
 - Supabase klient: v serverovém kódu `@/lib/supabase/server`, v prohlížeči `@/lib/supabase/client`. Nový klient pro každý request.
-- Každá tabulka má zapnuté RLS s politikou `user_id = auth.uid()` a v migraci `grant select, insert, update, delete … to authenticated` (Supabase výchozí práva nové tabulce nedává).
+- Každá tabulka má zapnuté RLS s politikou `user_id = auth.uid()` a v migraci `grant select, insert, update, delete … to authenticated, service_role` (Supabase výchozí práva nové tabulce nedává; `service_role` potřebuje MCP coache).
 - Změny schématu jako SQL migrace v `supabase/migrations/` (vznikne s první tabulkou).
 - Secret / service_role klíč nikdy do `NEXT_PUBLIC_*` ani do klientského kódu.
 
