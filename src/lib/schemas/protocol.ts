@@ -47,6 +47,8 @@ export const loggedSetSchema = z
     skipped: z.literal(true).optional(),
     skip_reason: z.enum(SKIP_REASONS).optional(),
     issues: z.array(z.enum(SET_ISSUES)).max(3).optional(),
+    /** Personal record: "weight" = heaviest for this many reps or more, "e1rm" = best estimated 1RM. */
+    records: z.array(z.enum(["weight", "e1rm"])).max(2).optional(),
   })
   .strict();
 

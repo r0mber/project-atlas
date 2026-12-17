@@ -71,6 +71,33 @@ export function ReplaceSheet({
       ),
     [catalog, original, excludeId, query],
   );
+  // Same muscle group as the exercise being replaced: recommended on top.
+  const group = catalog.find((e) => e.id === excludeId)?.muscleGroup;
+  const recommended = group ? options.filter((e) => e.muscleGroup === group) : [];
+  const showSections = !query.trim() && recommended.length > 0;
+  const list = showSections
+    ? options
+    : group
+      ? [...recommended, ...options.filter((e) => e.muscleGroup !== group)]
+      : options;
+
+  const optionButton = (e: CatalogExercise, section = "") => (
+    <li key={section + e.id}>
+      <button
+        type="button"
+        onClick={() => setSelected(e)}
+        className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-secondary px-3 py-2 text-left"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-semibold">{e.name}</span>
+          <span className="text-xs text-muted-foreground">
+            {MUSCLE_GROUPS[e.muscleGroup]} · {EQUIPMENT[e.equipment]}
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </li>
+  );
 
   function addToCatalog() {
     if (!adding) return;
@@ -157,27 +184,23 @@ export function ReplaceSheet({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Hledat cvik…"
               className="h-12 rounded-xl pl-10"
-              autoFocus
+              // Replacing: keep the keyboard down so the recommendations are visible.
+              autoFocus={addMode}
             />
           </div>
           <ul className="flex max-h-[42dvh] flex-col gap-1 overflow-y-auto">
-            {options.slice(0, 60).map((e) => (
-              <li key={e.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(e)}
-                  className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-secondary px-3 py-2 text-left"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-semibold">{e.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {MUSCLE_GROUPS[e.muscleGroup]} · {EQUIPMENT[e.equipment]}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+            {showSections ? (
+              <>
+                <li className="px-1 pt-1 text-xs font-semibold tracking-widest text-primary uppercase">
+                  Doporučené · {MUSCLE_GROUPS[group!]}
+                </li>
+                {recommended.slice(0, 20).map((e) => optionButton(e, "rec-"))}
+                <li className="px-1 pt-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+                  Celý číselník
+                </li>
+              </>
+            ) : null}
+            {list.slice(0, 60).map((e) => optionButton(e))}
             {!options.length ? <li className="px-1 text-sm text-muted-foreground">Nic nenalezeno.</li> : null}
           </ul>
           <Button

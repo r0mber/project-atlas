@@ -1,5 +1,6 @@
 import { PROTOCOL_SCHEMA_ID, type Protocol } from "@/lib/schemas/protocol";
 import { exerciseStatus, plannedSet, restAfter, restSummary, restTimeline, setsOf } from "./logic";
+import type { RecordKind } from "./records";
 import type { WorkoutSession } from "./types";
 
 const optional = (value: string | null | undefined) => (value ? value : undefined);
@@ -12,8 +13,13 @@ function pragueDate(iso: string) {
 /**
  * Builds the protocol (atlas.protocol/v1) from a finished session.
  * Rest times come from completion times of sets, see `restTimeline`.
+ * `records`: personal records per set id (see sessionRecords), when known.
  */
-export function buildProtocol(session: WorkoutSession, daysSinceLast: number | null): Protocol {
+export function buildProtocol(
+  session: WorkoutSession,
+  daysSinceLast: number | null,
+  records?: Map<string, RecordKind[]>,
+): Protocol {
   const finishedAt = session.finishedAt ?? new Date().toISOString();
   const durationMin = Math.max(0, Math.round((Date.parse(finishedAt) - Date.parse(session.startedAt)) / 60000));
   const rests = restTimeline(session.exercises, session.sets);
@@ -76,6 +82,7 @@ export function buildProtocol(session: WorkoutSession, daysSinceLast: number | n
           skipped: set.skipped ? (true as const) : undefined,
           skip_reason: set.skipped ? (set.skipReason ?? undefined) : undefined,
           issues: !set.skipped && set.issues.length ? set.issues : undefined,
+          records: records?.get(set.id),
         })),
       };
     }),

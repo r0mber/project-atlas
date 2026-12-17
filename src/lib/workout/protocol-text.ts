@@ -119,6 +119,7 @@ export function protocolToText(p: Protocol): string {
         else if (set.planned === null) line += " (navíc)";
         const rest = restLabel(set.rest_s, set.rest_planned_s, last);
         if (rest) line += ` · ${rest}`;
+        if (set.records?.length) line += " · OSOBNÍ REKORD";
         if (set.issues?.length) line += ` · ${set.issues.map((i) => SET_ISSUE_LABEL[i].toLowerCase()).join(", ")}`;
         if (set.note) line += ` – ${set.note}`;
         lines.push(line);

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ProgressSet } from "@/lib/progress/stats";
 import { matchByName, type CatalogExercise } from "@/lib/exercises/catalog";
 import { exerciseKey, type LastSet, type LastTimes } from "@/lib/workout/last-time";
+import { addToBook, type RecordBook } from "@/lib/workout/records";
 import { getCatalog } from "./exercises";
 import { describeSessionError } from "./workout-sessions";
 
@@ -242,4 +243,16 @@ export async function getLastTimes(): Promise<Result<LastTimes>> {
     if (!data || data.length < PAGE) break;
   }
   return { ok: true, value: out };
+}
+
+/** Best results per exercise from finished workouts (optionally only those started before `before`). */
+export async function getRecordBook(before?: string): Promise<Result<RecordBook>> {
+  const loaded = await getProgressSets();
+  if (!loaded.ok) return loaded;
+  const book: RecordBook = {};
+  const limit = before ? Date.parse(before) : Infinity;
+  for (const s of loaded.value) {
+    if (Date.parse(s.startedAt) < limit) addToBook(book, s.key, s);
+  }
+  return { ok: true, value: book };
 }
