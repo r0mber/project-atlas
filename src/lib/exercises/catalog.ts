@@ -46,6 +46,8 @@ export type CatalogExercise = {
   /** Other names, lowercase. Used to match old plans and history written by name. */
   aliases: string[];
   archived: boolean;
+  /** Standing technique cue from the coach, shown in workout mode. */
+  coachNote?: string | null;
 };
 
 export type DefaultExercise = Omit<CatalogExercise, "id" | "archived">;

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, CircleCheck, Trophy } from "lucide-react";
-import { getDaysSinceLast, getSession } from "@/lib/data/workout-sessions";
+import { ChevronLeft, CircleCheck, MessageSquareQuote, Trophy } from "lucide-react";
+import { getCoachReview, getDaysSinceLast, getSession, type CoachReview } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
 import { getRecordBook } from "@/lib/data/progress";
 import { sessionRecords } from "@/lib/workout/records";
@@ -40,10 +40,11 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const [days, book, catalog] = await Promise.all([
+  const [days, book, catalog, review] = await Promise.all([
     getDaysSinceLast(session),
     getRecordBook(session.startedAt),
     getCatalog(),
+    getCoachReview(session.id),
   ]);
   // Records against the workouts before this one; left out when history can't be read.
   const records =
@@ -81,6 +82,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         ) : null}
 
         <Stats protocol={protocol} />
+        {review ? <Review review={review} /> : null}
         <ExportPanel json={json} text={text} title={protocol.workout_title} />
         <Exercises protocol={protocol} />
 
@@ -104,6 +106,24 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         <DeleteWorkout id={session.id} />
       </div>
     </>
+  );
+}
+
+/** Evaluation the coach wrote through its connector. */
+function Review({ review }: { review: CoachReview }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-3xl bg-card p-5 text-sm">
+      <h2 className="flex items-center gap-2 font-heading text-lg font-bold">
+        <MessageSquareQuote className="size-5 text-primary" aria-hidden="true" />
+        Hodnocení trenéra
+      </h2>
+      <p className="whitespace-pre-line leading-relaxed">{review.text}</p>
+      {review.writtenAt ? (
+        <span className="text-xs text-muted-foreground">
+          {dateLabel(review.writtenAt)}, {timeLabel(review.writtenAt)}
+        </span>
+      ) : null}
+    </section>
   );
 }
 

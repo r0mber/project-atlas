@@ -1,6 +1,5 @@
 import "server-only";
-import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { db } from "@/lib/db";
 import { plannedWorkoutSchema, type PlannedWorkout } from "@/lib/schemas/plan";
 
 export type QueuedWorkout = {
@@ -26,8 +25,7 @@ export function describeDbError(error: { code?: string; message: string }) {
 
 /** Queued workouts of the signed-in user, first one is the next workout. */
 export async function getQueue(): Promise<QueueResult> {
-  await requireUser();
-  const supabase = await createClient();
+  const { supabase } = await db();
   const { data, error } = await supabase
     .from("planned_workouts")
     .select("id, position, title, trainer_note, imported_at, workout")
