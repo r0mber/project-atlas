@@ -49,7 +49,7 @@ Bez migrace appka i čtecí nástroje fungují, jen zápis hodnocení a poznámk
 1. Supabase → Project Settings → API Keys → **Secret keys** → vytvořit klíč (např. `atlas-mcp`) a zkopírovat (`sb_secret_…`).
 2. Vymyslet token: dlouhý náhodný řetězec (např. z generátoru hesel, 40+ znaků, bez mezer).
 3. Vercel → projekt → Settings → Environment Variables, jen **Production**: `SUPABASE_SECRET_KEY` a `ATLAS_MCP_TOKEN`. Pak Deployments → poslední produkční → Redeploy.
-4. Spustit migraci `20261221000000_coach_notes.sql`.
+4. Spustit migrace `20261221000000_coach_notes.sql` a `20261222000000_service_role_grants.sql` (bez druhé hlásí coach „permission denied“).
 5. Claude → Settings → Connectors → Add custom connector: název `Atlas`, URL `https://<produkční-doména>/api/mcp`, hlavička `Authorization` s hodnotou `Bearer <token>`.
 6. V projektu coache konektor zapnout a nahrát nové `instrukce.md`.
 
