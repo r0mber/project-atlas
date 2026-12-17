@@ -15,7 +15,7 @@ GitHub (repo, PR) ← Claude Code píše kód
 
 ## Vrstvy
 1. **Klient:** PWA přidaná na plochu (Android i iPhone). Manifest `src/app/manifest.ts`, service worker `public/sw.js`, ikony `public/icons`.
-2. **UI:** React 19 + TypeScript, Tailwind CSS v4 + shadcn/ui. Tmavý vzhled s limetkovým akcentem (`#C6F24E`), tokeny v `src/app/globals.css`.
+2. **UI:** React 19 + TypeScript, Tailwind CSS v4 + shadcn/ui. Tmavý vzhled s ametystovým akcentem (`#A78BFA`) a přechodem `#4F8FEA → #A78BFA → #D65FD6`, tokeny v `src/app/globals.css`.
 3. **Aplikace / backend:** Next.js 16 App Router. Stránky v `src/app`, přihlášené obrazovky ve skupině `src/app/(app)`, serverové akce vedle stránek (`actions.ts`).
 4. **Hosting:** Vercel, náhledová URL pro každé PR, produkce z `main`.
 5. **Data:** Supabase Postgres s Row Level Security. Migrace v `supabase/migrations/` (spouští se ručně v SQL Editoru). Přístup k datům přes `src/lib/data/`, JSON formáty plánu a protokolu jako zod schémata v `src/lib/schemas/` (popis `docs/schema.md`).

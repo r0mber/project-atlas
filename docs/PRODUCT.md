@@ -25,4 +25,4 @@
 - [ ] Další funkce MVP: specifikace postupně v `docs/features/`
 
 ## Design
-Tmavý vzhled s limetkovým akcentem. Náhled obrazovek: https://claude.ai/artifact/6NyHTJTgeuiiz7vr7xHUhT
+Tmavý vzhled s ametystovým akcentem a přechodem modrá → fialová → růžová. Náhled obrazovek: https://claude.ai/artifact/6NyHTJTgeuiiz7vr7xHUhT
