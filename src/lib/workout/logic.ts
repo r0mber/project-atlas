@@ -209,8 +209,11 @@ export function restSummary(timeline: Map<string, RestInfo>) {
 /** New superset letter per exercise id (null = not in a superset). Only changed exercises are listed. */
 export type GroupChanges = Map<string, string | null>;
 
+/** Anything with an id and a superset letter: workout exercises, or plan rows before the start. */
+export type Grouped = { id: string; group: string | null };
+
 /** First letter A–Z no exercise uses yet. */
-function freeLetter(exercises: SessionExercise[]) {
+function freeLetter(exercises: Grouped[]) {
   const used = new Set(exercises.map((e) => e.group));
   for (let c = 65; c <= 90; c++) {
     const letter = String.fromCharCode(c);
@@ -220,7 +223,7 @@ function freeLetter(exercises: SessionExercise[]) {
 }
 
 /** True when the exercise at `index` and the one below it are in the same superset. */
-export function linkedWithNext(exercises: SessionExercise[], index: number) {
+export function linkedWithNext(exercises: Grouped[], index: number) {
   const a = exercises[index];
   const b = exercises[index + 1];
   return !!a?.group && !!b && a.group === b.group;
@@ -230,7 +233,7 @@ export function linkedWithNext(exercises: SessionExercise[], index: number) {
  * Joins the exercise at `index` with the one below it into one superset (in the current order).
  * Both whole supersets merge when either already is in one.
  */
-export function joinWithNext(exercises: SessionExercise[], index: number): GroupChanges {
+export function joinWithNext(exercises: Grouped[], index: number): GroupChanges {
   const a = exercises[index];
   const b = exercises[index + 1];
   const changes: GroupChanges = new Map();
@@ -251,7 +254,7 @@ export function joinWithNext(exercises: SessionExercise[], index: number): Group
  * Exercises of that superset above stay together, those below get a new letter;
  * an exercise left alone is no longer in a superset.
  */
-export function splitAfter(exercises: SessionExercise[], index: number): GroupChanges {
+export function splitAfter(exercises: Grouped[], index: number): GroupChanges {
   const changes: GroupChanges = new Map();
   if (!linkedWithNext(exercises, index)) return changes;
   const group = exercises[index].group;

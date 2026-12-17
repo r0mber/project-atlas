@@ -4,8 +4,11 @@ import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getQueue } from "@/lib/data/planned-workouts";
 import { getActiveSession } from "@/lib/data/workout-sessions";
-import { countLabel } from "@/lib/format-plan";
-import { CheckInForm } from "./checkin-form";
+import { getCatalog } from "@/lib/data/exercises";
+import { getLastTimes } from "@/lib/data/progress";
+import { countLabel, summarizeExercise } from "@/lib/format-plan";
+import { exerciseKey, lastTimeSummary } from "@/lib/workout/last-time";
+import { PlanReview, type PlanRow } from "./plan-review";
 
 export const metadata: Metadata = { title: "Začít trénink" };
 
@@ -19,6 +22,26 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
   const item = queue.ok ? queue.items.find((i) => i.id === id) : undefined;
   if (!item) redirect("/");
 
+  const [lastTimes, catalog] = await Promise.all([getLastTimes(), getCatalog()]);
+  const rows: PlanRow[] = item.workout.exercises.map((ex, i) => {
+    const key = exerciseKey(
+      { code: ex.exercise_id ?? null, replacedCode: null, name: ex.name, replacedWith: null },
+      catalog.ok ? catalog.value : [],
+    );
+    const last = lastTimes.ok ? lastTimes.value[key] : undefined;
+    const group = ex.type === "strength" ? (ex.group ?? null) : null;
+    return {
+      id: String(i),
+      planIndex: i,
+      planGroup: group,
+      group,
+      name: ex.name,
+      cardio: ex.type === "cardio",
+      today: summarizeExercise(ex),
+      last: last ? lastTimeSummary(last) : null,
+    };
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -30,7 +53,7 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
       </Link>
 
       <header className="flex flex-col gap-1">
-        <span className="text-xs font-semibold uppercase tracking-widest text-primary">Než začneš</span>
+        <span className="text-xs font-semibold uppercase tracking-widest text-primary">Před tréninkem</span>
         <h1 className="font-heading text-[30px] leading-tight font-bold">{item.title}</h1>
         <span className="text-sm text-muted-foreground">
           {[item.workout.focus, countLabel(item.workout)].filter(Boolean).join(" · ")}
@@ -50,7 +73,14 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
         </section>
       ) : null}
 
-      <CheckInForm plannedId={item.id} />
+      {item.workout.coach_notes ? (
+        <p className="rounded-2xl bg-card px-4 py-3.5 text-sm leading-relaxed">
+          <span className="font-semibold text-primary">Trenér: </span>
+          {item.workout.coach_notes}
+        </p>
+      ) : null}
+
+      <PlanReview plannedId={item.id} rows={rows} />
     </div>
   );
 }

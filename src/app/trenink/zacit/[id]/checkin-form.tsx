@@ -54,12 +54,13 @@ const SCALES = [
 ] as const;
 
 /** "How do I feel" before the workout. Goes into the protocol for the trainer. */
-export function CheckInForm({ plannedId }: { plannedId: string }) {
+export function CheckInForm({ plannedId, layout }: { plannedId: string; layout?: string }) {
   const [state, action, pending] = useActionState<StartState, FormData>(startWorkout, {});
 
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="planned_id" value={plannedId} />
+      {layout ? <input type="hidden" name="layout" value={layout} /> : null}
 
       <h2 className="font-heading text-lg font-bold">Jak se cítíš?</h2>
 
