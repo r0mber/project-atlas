@@ -51,13 +51,13 @@ import { LastTimeCard } from "./last-time";
 import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
 import { SetEditor, type EditorValues } from "./set-editor";
 import { displayName, exerciseProgress, FinishSheet } from "./sheets";
-import { OverviewSheet } from "./overview-sheet";
+import { OverviewScreen } from "./overview-screen";
 import { ReplaceSheet, type Replacement } from "./replace-sheet";
 import { SkipSheet, type SkipChoice } from "./skip-sheet";
 import { useSwipe } from "./use-swipe";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
-import { sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
+import { lastTimeSummary, sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
 import { RECORD_LABEL, sessionRecords, type RecordBook, type RecordKind } from "@/lib/workout/records";
 import { PainSheet } from "./pain-sheet";
 
@@ -719,10 +719,16 @@ export function WorkoutRunner({
       ) : null}
 
       {sheet === "order" ? (
-        <OverviewSheet
+        <OverviewScreen
+          title={session.title}
+          startedAt={session.startedAt}
           exercises={exercises}
           sets={sets}
           currentId={current.id}
+          lastOf={(ex) => {
+            const last = lastTimes?.[sessionExerciseKey(ex, catalog)];
+            return last ? lastTimeSummary(last) : null;
+          }}
           onSelect={(id) => {
             goTo(id);
             setSheet(null);
