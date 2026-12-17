@@ -42,18 +42,20 @@ function size(a: Amount) {
   return (a.reps ?? 0) * Math.max(1, a.weightKg ?? 1);
 }
 
-/** "+2,5 kg", "−1 opak.", "+5 s", "=" ; null when it can't be compared. */
-function delta(last: Amount, today: Amount): string | null {
+type Delta = { text: string; pct: string | null; worse: boolean };
+
+/** "+2,5 kg" with "+3 %", "−1 opak.", "+5 s", "="; null when it can't be compared. */
+function delta(last: Amount, today: Amount): Delta | null {
+  const make = (diff: number, base: number, unit: string): Delta => {
+    if (Math.abs(diff) < 0.01) return { text: "=", pct: null, worse: false };
+    const sign = diff > 0 ? "+" : "−";
+    const p = base > 0 ? Math.round((Math.abs(diff) / base) * 100) : null;
+    return { text: `${sign}${fmtNum(Math.abs(diff))} ${unit}`, pct: p ? `${sign}${p} %` : null, worse: diff < 0 };
+  };
   const dw = (today.weightKg ?? 0) - (last.weightKg ?? 0);
-  if (Math.abs(dw) >= 0.01) return `${dw > 0 ? "+" : "−"}${fmtNum(Math.abs(dw))} kg`;
-  if (last.durationS !== null && today.durationS !== null) {
-    const ds = today.durationS - last.durationS;
-    return ds ? `${ds > 0 ? "+" : "−"}${Math.abs(ds)} s` : "=";
-  }
-  if (last.reps !== null && today.reps !== null) {
-    const dr = today.reps - last.reps;
-    return dr ? `${dr > 0 ? "+" : "−"}${Math.abs(dr)} opak.` : "=";
-  }
+  if (Math.abs(dw) >= 0.01) return make(dw, last.weightKg ?? 0, "kg");
+  if (last.durationS !== null && today.durationS !== null) return make(today.durationS - last.durationS, last.durationS, "s");
+  if (last.reps !== null && today.reps !== null) return make(today.reps - last.reps, last.reps, "opak.");
   return null;
 }
 
@@ -240,11 +242,12 @@ export function LastTimeCard({
                   </span>
                   <span
                     className={cn(
-                      "text-right text-xs font-bold tabular-nums",
-                      d?.startsWith("−") ? "text-muted-foreground" : "text-primary",
+                      "flex flex-col text-right text-xs font-bold tabular-nums",
+                      d?.worse ? "text-muted-foreground" : "text-primary",
                     )}
                   >
-                    {d}
+                    {d?.text}
+                    {d?.pct ? <span className="font-semibold opacity-80">{d.pct}</span> : null}
                   </span>
                 </li>
               );

@@ -101,7 +101,19 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           </p>
         ) : null}
 
-        {summary ? <SummaryView summary={summary} /> : <Stats protocol={protocol} />}
+        {summary ? (
+          <SummaryView summary={summary} />
+        ) : (
+          <>
+            <ErrorBox
+              text={`Srovnání s minulými tréninky se nepodařilo načíst: ${[history, past, catalog]
+                .map((r) => (r.ok ? null : r.error))
+                .filter(Boolean)
+                .join(" · ")}`}
+            />
+            <Stats protocol={protocol} />
+          </>
+        )}
         {review ? <Review review={review} /> : null}
         <ExportPanel json={json} text={text} title={protocol.workout_title} />
         <Exercises protocol={protocol} />
