@@ -20,6 +20,7 @@
   --accent: #22262b;
   --accent-foreground: #f2f3f5;
   --info: #7cc4ff; /* second accent: cardio */
+  --success: #7ee0a1; /* improvement vs. before */
   --destructive: #ff6b5e;
   --border: #262a2f;
   --input: #2c3036;
@@ -49,6 +50,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-info: var(--info);
+  --color-success: var(--success);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
