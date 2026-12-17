@@ -106,7 +106,7 @@ function Stats({
     <div className="flex flex-col gap-5">
       <VolumeStats data={stats} focus={focus} href={href} />
       {weekly ? <WeeklySets data={weekly} /> : null}
-      {smoothed.length ? <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} /> : null}
+      <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />
     </div>
   );
 }

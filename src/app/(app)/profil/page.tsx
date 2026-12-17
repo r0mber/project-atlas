@@ -6,7 +6,10 @@ import { PageHeader } from "@/components/page-header";
 import { AttributeRadar } from "@/components/game/attribute-radar";
 import { BadgeMedal } from "@/components/game/badge-icon";
 import { LevelRing, XpBar, fmtXp } from "@/components/game/level-ring";
+import { BodyWeight } from "@/components/progress/body-weight";
 import { getGame } from "@/lib/data/game";
+import { getBodyWeights } from "@/lib/data/progress";
+import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
 import { TIER_LABEL } from "@/lib/game/badges";
 import { groupSetsAt } from "@/lib/game/levels";
@@ -20,7 +23,9 @@ const weeks = (n: number) => (n === 1 ? "týden" : n >= 2 && n <= 4 ? "týdny" :
 /** Level, attributes, muscle groups, badges and challenges (docs/features/19-gamifikace.md). */
 export default async function ProfilePage() {
   await connection();
-  const loaded = await getGame();
+  const [loaded, weights] = await Promise.all([getGame(), getBodyWeights()]);
+  const smoothed = weights.ok && weights.value.length ? smoothWeights(weightsByDay(weights.value)) : [];
+  const bodyWeight = <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />;
   if (!loaded.ok) {
     return (
       <>
@@ -41,6 +46,7 @@ export default async function ProfilePage() {
           </Link>
           .
         </p>
+        <div className="mt-4">{bodyWeight}</div>
       </>
     );
   }
@@ -121,6 +127,8 @@ export default async function ProfilePage() {
             <span>tento týden {fmtXp(game.weeklyXp.at(-1)!.xp)} XP</span>
           </div>
         </section>
+
+        {bodyWeight}
 
         <section className="flex flex-col gap-2 rounded-3xl bg-card p-5">
           <h2 className="font-heading text-lg font-bold">Vlastnosti</h2>
