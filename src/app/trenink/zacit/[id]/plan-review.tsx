@@ -165,7 +165,7 @@ export function PlanReview({
                       {...handleProps(r.id, i)}
                       aria-label={`Přesunout: ${r.name} (šipky nahoru a dolů)`}
                       className={cn(
-                        "flex size-11 shrink-0 touch-none items-center justify-center rounded-xl text-muted-foreground select-none",
+                        "flex size-11 shrink-0 touch-none items-center [-webkit-touch-callout:none] justify-center rounded-xl text-muted-foreground select-none",
                         dragging ? "cursor-grabbing text-primary" : "cursor-grab",
                       )}
                     >
