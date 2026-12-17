@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** Glyph paths of the Atlas mark ("Činka A"): letter A whose crossbar is a barbell. viewBox 0 0 100 100. */
@@ -16,10 +16,13 @@ export const ATLAS_MARK_PATHS = {
 
 /**
  * Atlas logo mark. Gradient strokes by default; `mono` uses currentColor (e.g. muted empty states).
- * The gradient uses userSpaceOnUse, so several marks on one page sharing the id render identically.
+ * Each instance needs its own gradient id: with a shared id, url(#id) resolves to the first one in the
+ * document, and if that copy sits in a hidden subtree (e.g. the desktop SideNav on mobile) the browser
+ * paints nothing.
  */
 export function AtlasMark({ className, mono = false, title }: { className?: string; mono?: boolean; title?: string }) {
-  const paint = mono ? "currentColor" : "url(#atlas-mark-gradient)";
+  const gradientId = `atlas-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const paint = mono ? "currentColor" : `url(#${gradientId})`;
   return (
     <svg
       viewBox="0 0 100 100"
@@ -30,7 +33,7 @@ export function AtlasMark({ className, mono = false, title }: { className?: stri
     >
       {mono ? null : (
         <defs>
-          <linearGradient id="atlas-mark-gradient" gradientUnits="userSpaceOnUse" x1="8" y1="92" x2="92" y2="8">
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="8" y1="92" x2="92" y2="8">
             <stop offset="0" stopColor="#4F8FEA" />
             <stop offset="0.5" stopColor="#A78BFA" />
             <stop offset="1" stopColor="#D65FD6" />
