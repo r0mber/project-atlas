@@ -49,6 +49,13 @@ GitHub (repo, PR) ← Claude Code píše kód
 
 `NEXT_PUBLIC_*` se vkládají do kódu při buildu, takže po změně ve Vercelu je potřeba nový deploy.
 
+## Testovací databáze (Preview)
+Dva Supabase projekty: **produkční** (appka na hlavní adrese) a **testovací** `atlas-test` (náhledové URL z PR). Ve Vercelu mají `NEXT_PUBLIC_SUPABASE_URL` a `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` dvě verze: typ **Config**, jedna jen pro Production, druhá jen pro Preview. Proměnné pro MCP coache jsou jen v Production, coach tedy vždycky pracuje s produkcí.
+
+- Každou novou migraci spusť v **obou** projektech: nejdřív v testovacím, po merge v produkčním.
+- Čistou testovací databázi založíš tak, že v ní nejdřív vytvoříš uživatele (Authentication → Users) a pak v SQL Editoru spustíš všechny soubory z `supabase/migrations/` popořadě. Katalog cviků se naplní jen pro uživatele, který už existuje.
+- Data v testovací databázi jsou na hraní, klidně je smaž.
+
 ## Jednorázové nastavení Supabase
 1. Projekt v regionu **Central EU (Frankfurt)**.
 2. Authentication → Sign In / Providers → Email: zapnuto. **Allow new users to sign up: vypnout.**
