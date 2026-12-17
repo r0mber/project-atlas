@@ -2,15 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { getProgressSets } from "@/lib/data/progress";
+import { BodyWeight } from "@/components/progress/body-weight";
+import { WeeklySets } from "@/components/progress/weekly-sets";
+import { getCatalog } from "@/lib/data/exercises";
+import { getBodyWeights, getProgressSets } from "@/lib/data/progress";
+import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { shortDay } from "@/lib/progress/dates";
+import { weeklySets } from "@/lib/progress/weekly";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
 
 export const metadata: Metadata = { title: "Progres" };
 
-/** Every exercise done so far, latest first; each opens its charts and records. */
+/**
+ * Body weight trend, work sets per muscle group per week, and every exercise done so far
+ * (latest first; each opens its charts and records).
+ */
 export default async function ProgressPage() {
-  const sets = await getProgressSets();
+  const [sets, weights, catalog] = await Promise.all([getProgressSets(), getBodyWeights(), getCatalog()]);
+  const smoothed = weights.ok ? smoothWeights(weightsByDay(weights.value)) : [];
+  const groupOf = new Map(catalog.ok ? catalog.value.map((e) => [e.code, e.muscleGroup]) : []);
 
   return (
     <>
@@ -20,7 +30,11 @@ export default async function ProgressPage() {
           {sets.error}
         </p>
       ) : (
-        <ExerciseList overviews={exerciseOverviews(sets.value)} />
+        <div className="flex flex-col gap-5">
+          {smoothed.length ? <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} /> : null}
+          {sets.value.length ? <WeeklySets data={weeklySets(sets.value, (code) => groupOf.get(code))} /> : null}
+          <ExerciseList overviews={exerciseOverviews(sets.value)} />
+        </div>
       )}
     </>
   );
