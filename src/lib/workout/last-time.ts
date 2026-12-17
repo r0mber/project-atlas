@@ -50,3 +50,22 @@ export function sessionExerciseKey(ex: SessionExercise, catalog: Pick<CatalogExe
     catalog,
   );
 }
+
+const nf = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
+
+/** One short line for overviews: "140 kg × 5, 5, 4", "8, 7, 6 op.", "40 s, 45 s", "20 min". */
+export function lastTimeSummary(last: LastTime): string | null {
+  if (last.type === "cardio") {
+    const parts = [
+      last.durationMin !== null ? `${nf.format(last.durationMin)} min` : null,
+      last.distanceKm !== null ? `${nf.format(last.distanceKm)} km` : null,
+    ].filter(Boolean);
+    return parts.length ? parts.join(" · ") : null;
+  }
+  const work = last.sets.filter((s) => s.kind !== "warmup");
+  if (!work.length) return null;
+  if (work.every((s) => s.durationS !== null && s.reps === null)) return work.map((s) => `${s.durationS} s`).join(", ");
+  const top = Math.max(...work.map((s) => s.weightKg ?? 0));
+  const reps = work.map((s) => s.reps ?? 0).join(", ");
+  return top > 0 ? `${nf.format(top)} kg × ${reps}` : `${reps} op.`;
+}
