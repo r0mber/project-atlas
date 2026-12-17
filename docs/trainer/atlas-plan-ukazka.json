@@ -89,9 +89,9 @@
         },
         {
           "type": "strength",
-          "exercise_id": "shyby-s-gumou",
-          "name": "Shyby s gumou",
-          "equipment": "hrazda + guma",
+          "exercise_id": "shyby",
+          "name": "Shyby",
+          "equipment": "vlastní váha",
           "rest_s": 120,
           "sets": [
             {
@@ -142,19 +142,6 @@
               "weight_kg": null
             }
           ]
-        },
-        {
-          "type": "cardio",
-          "exercise_id": "rotoped",
-          "name": "Rotoped",
-          "duration_min": 10,
-          "distance_km": 5,
-          "intensity": "zóna 2, dá se mluvit",
-          "target_hr": {
-            "min": 120,
-            "max": 140
-          },
-          "notes": "Poznámka ke kardiu."
         }
       ]
     },
@@ -163,11 +150,50 @@
       "estimated_min": 40,
       "exercises": [
         {
-          "type": "cardio",
-          "exercise_id": "veslo",
-          "name": "Veslo",
-          "duration_min": 20,
-          "intensity": "intervaly 1 min svižně / 1 min volně"
+          "type": "strength",
+          "exercise_id": "rumunsky-mrtvy-tah",
+          "name": "Rumunský mrtvý tah",
+          "rest_s": 120,
+          "sets": [
+            {
+              "kind": "warmup",
+              "reps": 8,
+              "weight_kg": 40
+            },
+            {
+              "kind": "working",
+              "reps": 8,
+              "weight_kg": 60,
+              "rpe": 7
+            },
+            {
+              "kind": "working",
+              "reps": 8,
+              "weight_kg": 60,
+              "rpe": 7.5
+            }
+          ]
+        },
+        {
+          "type": "strength",
+          "exercise_id": "pritahy-jednorucky",
+          "name": "Přítahy jednoručky v předklonu",
+          "per_side": true,
+          "rest_s": 90,
+          "sets": [
+            {
+              "kind": "working",
+              "reps": 10,
+              "weight_kg": 20,
+              "rpe": 7
+            },
+            {
+              "kind": "working",
+              "reps": 10,
+              "weight_kg": 20,
+              "rpe": 8
+            }
+          ]
         },
         {
           "type": "strength",
