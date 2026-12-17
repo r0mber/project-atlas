@@ -112,7 +112,7 @@ export function SetEditor({
           />
           <p className="mt-2">Nevíš? Nech prázdné. Trenér podle RPE ladí váhy na příště.</p>
         </LabelWithInfo>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div data-no-swipe className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {RPE_VALUES.map((value) => (
             <button
               key={value}

@@ -40,6 +40,7 @@ import {
 } from "../actions";
 import { CardioForm } from "./cardio-form";
 import { fmtClock, KIND_LABEL, loggedLabel, plannedLabel } from "./format";
+import { LastTimeCard } from "./last-time";
 import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
 import { SetEditor, type EditorValues } from "./set-editor";
 import { displayName, exerciseProgress, FinishSheet, OrderSheet } from "./sheets";
@@ -48,6 +49,7 @@ import { SkipSheet, type SkipChoice } from "./skip-sheet";
 import { useSwipe } from "./use-swipe";
 import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "@/lib/workout/skip";
+import { sessionExerciseKey, type LastTimes } from "@/lib/workout/last-time";
 import { PainSheet } from "./pain-sheet";
 
 type Unsaved = { label: string; error: string; run: () => Promise<ActionResult> };
@@ -57,7 +59,16 @@ type SheetName = "order" | "replace" | "finish" | "skip" | "skipSet" | "pain";
 type Stored = { currentId?: string; rest?: Rest | null };
 const PLAN_OPEN_KEY = "atlas.workout.planOpen";
 
-export function WorkoutRunner({ session, catalog: initialCatalog }: { session: WorkoutSession; catalog: CatalogExercise[] }) {
+export function WorkoutRunner({
+  session,
+  catalog: initialCatalog,
+  lastTimes,
+}: {
+  session: WorkoutSession;
+  catalog: CatalogExercise[];
+  /** Last time per exercise; null = could not be loaded (then nothing is shown). */
+  lastTimes: LastTimes | null;
+}) {
   const [catalog, setCatalog] = useState(initialCatalog);
   const [exercises, setExercises] = useState(session.exercises);
   const [sets, setSets] = useState(session.sets);
@@ -427,6 +438,10 @@ export function WorkoutRunner({ session, catalog: initialCatalog }: { session: W
           </h1>
           <ExerciseMeta exercise={current} />
         </div>
+
+        {lastTimes ? (
+          <LastTimeCard last={lastTimes[sessionExerciseKey(current, catalog)]} now={session.startedAt} />
+        ) : null}
 
         <div className="grid grid-cols-4 gap-1.5">
           <ActionButton icon={SkipForward} label="Později" onClick={postpone} disabled={exercises.length < 2} />

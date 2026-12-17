@@ -3,13 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getActiveSession } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
+import { getLastTimes } from "@/lib/data/progress";
 import { WorkoutRunner } from "./_components/workout-runner";
 
 export const metadata: Metadata = { title: "Trénink" };
 
 /** Workout mode for the running workout. Start one from the home screen. */
 export default async function WorkoutPage() {
-  const [active, catalog] = await Promise.all([getActiveSession(), getCatalog()]);
+  const [active, catalog, lastTimes] = await Promise.all([getActiveSession(), getCatalog(), getLastTimes()]);
 
   if (!active.ok) {
     return (
@@ -26,5 +27,11 @@ export default async function WorkoutPage() {
   if (!active.value) redirect("/");
 
   // Without the catalog (migration not run yet) the workout still runs, only replacing has nothing to pick from.
-  return <WorkoutRunner session={active.value} catalog={catalog.ok ? catalog.value : []} />;
+  return (
+    <WorkoutRunner
+      session={active.value}
+      catalog={catalog.ok ? catalog.value : []}
+      lastTimes={lastTimes.ok ? lastTimes.value : null}
+    />
+  );
 }
