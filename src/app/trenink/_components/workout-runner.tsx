@@ -555,7 +555,12 @@ export function WorkoutRunner({
         </div>
 
         {lastTimes ? (
-          <LastTimeCard last={lastTimes[sessionExerciseKey(current, catalog)]} now={session.startedAt} />
+          <LastTimeCard
+            last={lastTimes[sessionExerciseKey(current, catalog)]}
+            now={session.startedAt}
+            exercise={current}
+            sets={sets}
+          />
         ) : null}
 
         <div className="grid grid-cols-4 gap-1.5">
