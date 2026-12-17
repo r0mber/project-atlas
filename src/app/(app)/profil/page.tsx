@@ -13,7 +13,8 @@ import { getBodyWeights } from "@/lib/data/progress";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
 import { TIER_LABEL } from "@/lib/game/badges";
-import { groupSetsAt } from "@/lib/game/levels";
+import { GROUP_XP_PER_SET } from "@/lib/game/levels";
+import { GroupLevelList } from "@/components/game/group-levels";
 import { pragueDay, shortDay, longDay } from "@/lib/progress/dates";
 import { cn } from "@/lib/utils";
 
@@ -157,35 +158,17 @@ export default async function ProfilePage() {
         </section>
 
         <section className="flex flex-col gap-3 rounded-3xl bg-card p-5">
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-col gap-0.5">
             <h2 className="font-heading text-lg font-bold">Partie</h2>
-            <span className="text-xs text-muted-foreground">úroveň · pracovní série</span>
+            <p className="text-[13px] text-muted-foreground">
+              Každá partie má vlastní úroveň a titul. Pracovní série dá své partii {GROUP_XP_PER_SET} XP.
+            </p>
           </div>
-          <ul className="grid grid-cols-4 gap-2">
-            {game.groups
-              .filter((g) => !g.hidden)
-              .map((g) => (
-                <li
-                  key={g.group}
-                  className={cn(
-                    "flex flex-col items-center gap-0.5 rounded-xl bg-secondary px-1 py-2.5 text-center",
-                    g.neglected && !game.collecting && "border border-dashed border-warning/50",
-                  )}
-                  title={`Další úroveň při ${groupSetsAt(g.level + 1)} sériích`}
-                >
-                  <span className={cn("font-heading text-2xl font-bold", g.neglected ? "text-muted-foreground" : "text-primary")}>
-                    {g.level}
-                  </span>
-                  <span className="text-xs">{g.label}</span>
-                  <span className={cn("text-[11px]", g.neglected && !game.collecting ? "text-warning" : "text-muted-foreground")}>
-                    {g.neglected && !game.collecting ? (g.daysSince === null ? "zatím nic" : `${g.daysSince} dní`) : g.sets}
-                  </span>
-                </li>
-              ))}
-          </ul>
+          <GroupLevelList groups={game.groups.filter((g) => !g.hidden)} collecting={game.collecting} />
           <p className="text-xs text-muted-foreground">
-            Úroveň partie roste s pracovními sériemi (10 = 1, 90 = 3, 250 = 5) a nikdy neklesá. Čárkovaně jsou partie
-            netrénované přes 10 dní nebo pod 30 % obvyklého objemu. Skrýt partie jde v Nastavení.
+            Úroveň partie nikdy neklesá (10 sérií = úroveň 1, 40 = 2, 90 = 3, 250 = 5). Tituly: Nováček, Učeň (1),
+            Tovaryš (2), Řemeslník (3), Znalec (4), Mistr (5), Velmistr (7), Mýtus (10). Rezavá je partie netrénovaná
+            přes 10 dní nebo pod 30 % obvyklého objemu. Skrýt partie jde v Nastavení.
           </p>
         </section>
 

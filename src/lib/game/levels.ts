@@ -72,8 +72,53 @@ export function levelOf(totalXp: number): LevelInfo {
   };
 }
 
-/** Level of a muscle group from its work sets: floor(sqrt(sets / 10)). */
-export const groupLevel = (sets: number) => Math.floor(Math.sqrt(sets / 10));
+/** Level of a muscle group from its work sets: floor(sqrt(sets / 10)). Never decreases. */
+export const groupLevel = (sets: number) => Math.floor(Math.sqrt(Math.round(sets * 1e6) / 1e7));
 
 /** Work sets a muscle group needs for a level. */
 export const groupSetsAt = (level: number) => level * level * 10;
+
+/** Muscle group XP per work set (only how the group's progress is shown, the level still comes from sets). */
+export const GROUP_XP_PER_SET = 10;
+
+/** Rank titles of a muscle group by its level (spec docs/features/24-levely-partii.md). */
+export const GROUP_TITLES = [
+  { from: 0, title: "Nováček" },
+  { from: 1, title: "Učeň" },
+  { from: 2, title: "Tovaryš" },
+  { from: 3, title: "Řemeslník" },
+  { from: 4, title: "Znalec" },
+  { from: 5, title: "Mistr" },
+  { from: 7, title: "Velmistr" },
+  { from: 10, title: "Mýtus" },
+] as const;
+
+export function groupTitleOf(level: number) {
+  let title: string = GROUP_TITLES[0].title;
+  for (const t of GROUP_TITLES) if (level >= t.from) title = t.title;
+  return title;
+}
+
+export type GroupLevelInfo = {
+  level: number;
+  title: string;
+  /** Group XP in total (work sets × GROUP_XP_PER_SET). */
+  xp: number;
+  /** Group XP gained inside the current level. */
+  intoLevel: number;
+  /** Group XP the current level takes in total. */
+  levelSize: number;
+};
+
+export function groupLevelOf(sets: number): GroupLevelInfo {
+  const level = groupLevel(sets);
+  const xp = Math.floor(sets * GROUP_XP_PER_SET + 1e-6);
+  const start = groupSetsAt(level) * GROUP_XP_PER_SET;
+  return {
+    level,
+    title: groupTitleOf(level),
+    xp,
+    intoLevel: Math.max(0, xp - start),
+    levelSize: groupSetsAt(level + 1) * GROUP_XP_PER_SET - start,
+  };
+}

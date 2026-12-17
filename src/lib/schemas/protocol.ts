@@ -135,6 +135,21 @@ export const protocolSchema = z
         total_xp: z.number().int().min(0),
         streak_weeks: z.number().int().min(0),
         badges: z.array(z.object({ code: z.string(), name: z.string() }).strict()),
+        /** Muscle groups trained in the workout: group XP gained, level and rank after it, whether it levelled up. */
+        muscle_groups: z
+          .array(
+            z
+              .object({
+                group: z.string(),
+                label: z.string(),
+                xp: z.number().int().min(0),
+                level: z.number().int().min(0),
+                title: z.string(),
+                level_up: z.boolean(),
+              })
+              .strict(),
+          )
+          .optional(),
       })
       .strict()
       .optional(),

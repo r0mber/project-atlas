@@ -7,7 +7,7 @@ import { addToBook, recordsOf, type RecordBook } from "@/lib/workout/records";
 import type { SessionExercise, WorkoutSession } from "@/lib/workout/types";
 import { ruleMet, ruleProgress, ruleShare, type Badge, type Metrics } from "./badges";
 import { evaluateChallenge, type ChallengeOutcome } from "./challenges";
-import { FULL_MIN, FULL_SETS, XP, groupLevel, levelOf, type LevelInfo } from "./levels";
+import { FULL_MIN, FULL_SETS, XP, groupLevelOf, levelOf, type GroupLevelInfo, type LevelInfo } from "./levels";
 
 /**
  * The whole game, computed from the workout history (spec docs/features/19-gamifikace.md).
@@ -46,6 +46,18 @@ export type XpBreakdown = {
   total: number;
 };
 
+/** What one workout did for a muscle group. */
+export type GroupGain = {
+  group: MuscleGroup;
+  label: string;
+  /** Work sets of the group in this workout (full-body exercises split into thirds). */
+  sets: number;
+  /** Group XP gained in this workout. */
+  xp: number;
+  before: GroupLevelInfo;
+  after: GroupLevelInfo;
+};
+
 export type SessionGame = {
   sessionId: string;
   startedAt: string;
@@ -54,6 +66,8 @@ export type SessionGame = {
   after: LevelInfo;
   badges: Badge[];
   challenges: ChallengeOutcome[];
+  /** Muscle groups trained in this workout (not the hidden ones), most XP first. */
+  groups: GroupGain[];
   week: { start: string; count: number; target: number };
   /** Short workout (under 20 min or 6 work sets): no base XP, counts as half a workout for the week. */
   short: boolean;
@@ -68,6 +82,7 @@ export type GroupStat = {
   label: string;
   sets: number;
   level: number;
+  progress: GroupLevelInfo;
   daysSince: number | null;
   neglected: boolean;
   hidden: boolean;
@@ -122,6 +137,7 @@ export function computeGame(input: GameInput): GameState {
   const target = Math.max(1, Math.min(5, settings.weeklyTarget));
   const pauses = new Set(input.pauses);
   const byCode = new Map(catalog.map((e) => [e.code, e]));
+  const hiddenGroups = new Set(settings.hiddenGroups);
 
   const exInfo = (ex: SessionExercise): ExInfo => {
     const key = sessionExerciseKey(ex, catalog);
@@ -340,7 +356,16 @@ export function computeGame(input: GameInput): GameState {
     adherenceRun = adherenceShare === 1 ? adherenceRun + 1 : 0;
     m.bestAdherenceRun = Math.max(m.bestAdherenceRun, adherenceRun);
     m.cleanSets += clean;
-    for (const [g, n] of groupSets) m.groupSets.set(g, (m.groupSets.get(g) ?? 0) + n);
+    const groupGains: GroupGain[] = [];
+    for (const [g, n] of groupSets) {
+      const was = m.groupSets.get(g) ?? 0;
+      m.groupSets.set(g, was + n);
+      if (!TRACKED_GROUPS.includes(g) || hiddenGroups.has(g)) continue;
+      const before = groupLevelOf(was);
+      const after = groupLevelOf(was + n);
+      groupGains.push({ group: g, label: MUSCLE_GROUPS[g], sets: n, xp: after.xp - before.xp, before, after });
+    }
+    groupGains.sort((a, b) => b.xp - a.xp);
     if (prevDay) m.longestGap = Math.max(m.longestGap, daysBetween(prevDay, day));
     prevDay = day;
     m.startTimes.push(pragueTime.format(new Date(session.startedAt)));
@@ -369,6 +394,7 @@ export function computeGame(input: GameInput): GameState {
       after: levelOf(totalXp),
       badges: newBadges,
       challenges: outcomes,
+      groups: groupGains,
       week: { start: week, count: weekCount.get(week)!, target },
       short,
     });
@@ -450,8 +476,7 @@ export function computeGame(input: GameInput): GameState {
   });
 
   // Groups and Symetrie.
-  const hidden = new Set(settings.hiddenGroups);
-  const groups: GroupStat[] = TRACKED_GROUPS.map((g) => {
+    const groups: GroupStat[] = TRACKED_GROUPS.map((g) => {
     const total = perSession.reduce((s, p) => s + (p.groupSets.get(g) ?? 0), 0);
     const lastDay = [...perSession].reverse().find((p) => (p.groupSets.get(g) ?? 0) > 0)?.day ?? null;
     const recent = perSession.filter((p) => p.day > since4).reduce((s, p) => s + (p.groupSets.get(g) ?? 0), 0);
@@ -462,11 +487,12 @@ export function computeGame(input: GameInput): GameState {
     return {
       group: g,
       label: MUSCLE_GROUPS[g],
-      sets: Math.floor(total),
-      level: groupLevel(total),
+      sets: Math.floor(total + 1e-6),
+      level: groupLevelOf(total).level,
+      progress: groupLevelOf(total),
       daysSince,
       neglected,
-      hidden: hidden.has(g),
+      hidden: hiddenGroups.has(g),
     };
   });
   const watched = groups.filter((g) => !g.hidden);
@@ -542,5 +568,13 @@ export function protocolGame(state: GameState | null, sessionId: string) {
     total_xp: g.after.totalXp,
     streak_weeks: g.xp.streakWeeks,
     badges: g.badges.map((b) => ({ code: b.code, name: b.name })),
+    muscle_groups: g.groups.map((x) => ({
+      group: x.group,
+      label: x.label,
+      xp: x.xp,
+      level: x.after.level,
+      title: x.after.title,
+      level_up: x.after.level > x.before.level,
+    })),
   };
 }

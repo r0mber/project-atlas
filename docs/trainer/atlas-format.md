@@ -131,7 +131,8 @@ NovýCvik = {
   "session_rpe": 1–10 | null,
   "notes": string?,
   "game"?: { "xp": integer, "level": integer, "title": string, "total_xp": integer, "streak_weeks": integer,
-             "badges": [ { "code": string, "name": string } ] }
+             "badges": [ { "code": string, "name": string } ],
+             "muscle_groups"?: [ { "group": string, "label": string, "xp": integer, "level": integer, "title": string, "level_up": boolean } ] }
 }
 
 VýsledekVýzvy = { "id", "title", "xp", "result": "completed" | "failed" | "not_reached" | "void",
@@ -157,6 +158,7 @@ VýsledekVýzvy = { "id", "title", "xp", "result": "completed" | "failed" | "not
 - `rest_planned_s` je pauza, kterou určil plán (ze série, jinak z cviku, jinak 90 s), pro srovnání.
 - `challenge` u cviku: jak dopadla tvoje výzva. `completed` splněno, `failed` nesplněno, `not_reached` cvik jsem vynechal nebo jsem k výzvě nedošel, `void` cvik jsem nahradil (výzva neplatí). `revealed_at` = kdy se mi ukázala.
 - `game`: kolik XP jsem za trénink dostal, úroveň a týdenní série po něm a odznaky, které jsem tím získal. Jen pro informaci: **plán podle toho neupravuj.**
+- `game.muscle_groups`: partie procvičené v tréninku. `xp` = kolik XP partie dostala (10 za pracovní sérii), `level` a `title` = úroveň a titul partie po tréninku, `level_up: true` = partie tímhle tréninkem postoupila. Úrovně všech partií vidíš i v `atlas_overview` (`muscle_group_levels`). Taky jen pro informaci, **trénink podle toho neměň.**
 - `rest_summary`: průměrná pauza mezi sériemi (i mezi cviky jedné supersérie), průměrná pauza mezi cviky a součet všech pauz v minutách.
 
 # Odznaky `atlas.badges/v1`
