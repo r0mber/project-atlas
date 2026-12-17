@@ -75,20 +75,49 @@ export default async function ProfilePage() {
         </section>
 
         <section className="flex flex-col gap-3 rounded-3xl bg-card p-5">
-          <h2 className="font-heading text-lg font-bold">XP po týdnech</h2>
-          <div className="flex h-28 items-end gap-1.5" role="img" aria-label="XP za posledních 12 týdnů">
-            {game.weeklyXp.map((w) => (
-              <div key={w.week} className="flex h-full min-w-0 flex-1 flex-col justify-end">
-                <div
-                  className={cn("rounded-t-md", w.xp ? "bg-brand-gradient" : "bg-muted")}
-                  style={{ height: `${Math.max(4, (w.xp / maxWeek) * 100)}%` }}
-                  title={`${shortDay(w.week)}: ${w.xp} XP`}
-                />
-              </div>
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-heading text-lg font-bold">XP po týdnech</h2>
+            <p className="text-[13px] text-muted-foreground">
+              Kolik XP jsi získal v každém týdnu (pondělí až neděle), posledních 12 týdnů. Pod sloupcem je pondělí
+              týdne.
+            </p>
+          </div>
+          <div className="flex h-36 items-end gap-1" role="img" aria-label="XP za posledních 12 týdnů">
+            {game.weeklyXp.map((w, i) => {
+              const last = i === game.weeklyXp.length - 1;
+              return (
+                <div key={w.week} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                  <span
+                    className={cn(
+                      "text-[10px] leading-none tabular-nums",
+                      w.xp ? "font-semibold text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {w.xp}
+                  </span>
+                  <div
+                    className={cn("w-full rounded-t-md", w.xp ? "bg-brand-gradient" : "bg-muted", last && "ring-1 ring-primary")}
+                    style={{ height: `${Math.max(3, (w.xp / maxWeek) * 80)}%` }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div className="-mt-1 flex gap-1" aria-hidden="true">
+            {game.weeklyXp.map((w, i) => (
+              <span
+                key={w.week}
+                className={cn(
+                  "min-w-0 flex-1 text-center text-[10px] leading-tight tracking-tight tabular-nums text-muted-foreground",
+                  i === game.weeklyXp.length - 1 && "font-semibold text-primary",
+                )}
+              >
+                {weekLabel(w.week)}
+              </span>
             ))}
           </div>
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{shortDay(game.weeklyXp[0].week)}</span>
+            <span>Celkem za 12 týdnů {fmtXp(game.weeklyXp.reduce((a, w) => a + w.xp, 0))} XP</span>
             <span>tento týden {fmtXp(game.weeklyXp.at(-1)!.xp)} XP</span>
           </div>
         </section>
@@ -225,4 +254,10 @@ export default async function ProfilePage() {
       </div>
     </>
   );
+}
+
+/** "15.12" for the Monday of a week (YYYY-MM-DD). */
+function weekLabel(key: string) {
+  const [, m, d] = key.split("-");
+  return `${Number(d)}.${Number(m)}`;
 }
