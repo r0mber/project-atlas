@@ -81,6 +81,10 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
   if (catalogError) return { error: describeSessionError(catalogError) };
   const resolved = workout.data.exercises.map((ex) => resolvePlanned(catalog ?? [], ex));
 
+  // Order and supersets chosen in the plan review before the start (optional).
+  const layout = parseLayout(formData.get("layout"), workout.data.exercises.length);
+  const position = new Map(layout?.map((l, i) => [l.plan_index, { order: i, superset: l.superset }]) ?? []);
+
   const { data: session, error: sessionError } = await supabase
     .from("workout_sessions")
     .insert({
@@ -99,7 +103,8 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
       user_id: user.id,
       session_id: session.id,
       plan_index: i,
-      sort_order: i,
+      sort_order: position.get(i)?.order ?? i,
+      superset: position.get(i)?.superset ?? null,
       type: ex.type,
       name: resolved[i]?.name ?? ex.name,
       exercise_id: resolved[i]?.id ?? null,
@@ -114,6 +119,26 @@ export async function startWorkout(_prev: StartState, formData: FormData): Promi
 
   revalidatePath("/");
   redirect("/trenink");
+}
+
+const layoutSchema = z
+  .array(z.object({ plan_index: z.number().int().min(0), superset: z.string().max(10).nullable() }))
+  .max(60);
+
+/** `[{plan_index, superset}]` in the new order; null when missing or not a permutation of the plan. */
+function parseLayout(raw: FormDataEntryValue | null, count: number) {
+  if (typeof raw !== "string" || !raw) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = layoutSchema.safeParse(json);
+  if (!parsed.success || parsed.data.length !== count) return null;
+  const seen = new Set(parsed.data.map((l) => l.plan_index));
+  if (seen.size !== count || [...seen].some((i) => i >= count)) return null;
+  return parsed.data;
 }
 
 // --- Sets ----------------------------------------------------------------------

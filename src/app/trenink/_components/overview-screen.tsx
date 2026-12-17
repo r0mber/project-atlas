@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Check, ChevronLeft, GripVertical, Play, Plus, Unlink2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isFinished, joinWithNext, linkedWithNext, setsOf, splitAfter, type GroupChanges } from "@/lib/workout/logic";
+import { isFinished, linkedWithNext, setsOf, type GroupChanges } from "@/lib/workout/logic";
 import type { SessionExercise, SessionSet } from "@/lib/workout/types";
 import { fmtClock, fmtNum } from "./format";
 import { useNow } from "./rest-timer";
+import { ROW_GAP, useDragList } from "./use-drag-list";
 import { displayName, exerciseProgress } from "./sheets";
-
-/** How long to hold a dragged exercise over another one to join them into a superset. */
-const LINK_HOLD_MS = 600;
 
 /**
  * The whole workout on one full screen: time, sets and volume so far, and every exercise
@@ -46,13 +44,11 @@ export function OverviewScreen({
   onAdd: () => void;
   onClose: () => void;
 }) {
-  // Local copy while dragging; saved once on drop.
-  const [items, setItems] = useState(exercises);
-  const [drag, setDrag] = useState<{ id: string; startY: number; offset: number } | null>(null);
-  // Exercise the dragged one hovers over; `armed` once it was held there long enough.
-  const [link, setLink] = useState<{ id: string; armed: boolean } | null>(null);
-  const linkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rows = useRef(new Map<string, HTMLLIElement>());
+  const { list, drag, link, unlink, rowRef, rowStyle, handleProps } = useDragList({
+    items: exercises,
+    onReorder,
+    onGroups,
+  });
   const now = useNow(true);
 
   // The parent passes a new onClose on every render; keep the latest in a ref so this runs once.
@@ -69,15 +65,10 @@ export function OverviewScreen({
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
-      if (linkTimer.current) clearTimeout(linkTimer.current);
     };
   }, []);
 
-  // Groups change outside the drag: keep the local order, take the new groups.
   const byId = new Map(exercises.map((e) => [e.id, e]));
-  const list = items.map((e) => byId.get(e.id) ?? e).filter((e) => byId.has(e.id));
-  for (const e of exercises) if (!list.some((x) => x.id === e.id)) list.push(e);
-
   const done = sets.filter((s) => !s.skipped);
   const plannedSets = exercises.reduce(
     (n, ex) => n + (ex.plan.type === "strength" && !ex.skipped ? ex.plan.sets.length : 0),
@@ -87,97 +78,6 @@ export function OverviewScreen({
   const volume = done.reduce((v, s) => v + (s.weightKg ?? 0) * (s.reps ?? 0), 0);
   const finishedCount = exercises.filter((e) => isFinished(e, sets)).length;
   const current = byId.get(currentId);
-
-  function hover(id: string | null) {
-    if ((link?.id ?? null) === id) return;
-    if (linkTimer.current) clearTimeout(linkTimer.current);
-    linkTimer.current = null;
-    if (!id) return setLink(null);
-    setLink({ id, armed: false });
-    linkTimer.current = setTimeout(() => {
-      navigator.vibrate?.(30);
-      setLink({ id, armed: true });
-    }, LINK_HOLD_MS);
-  }
-
-  function onPointerDown(e: React.PointerEvent, id: string) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    navigator.vibrate?.(15);
-    setItems(list);
-    setDrag({ id, startY: e.clientY, offset: 0 });
-  }
-
-  function onPointerMove(e: React.PointerEvent) {
-    if (!drag) return;
-    const index = list.findIndex((x) => x.id === drag.id);
-    let startY = drag.startY;
-    let next = list;
-    let over: string | null = null;
-    const neighbour = (i: number) => rows.current.get(list[i]?.id ?? "")?.getBoundingClientRect();
-
-    // The outer quarter of a neighbour swaps with it (startY moves by that row so the item stays
-    // under the finger); its middle half is where you hold to join it into a superset.
-    const below = neighbour(index + 1);
-    const above = neighbour(index - 1);
-    if (below && e.clientY > below.top + below.height * 0.75) {
-      next = swap(list, index, index + 1);
-      startY += below.height + ROW_GAP;
-    } else if (above && e.clientY < above.top + above.height * 0.25) {
-      next = swap(list, index, index - 1);
-      startY -= above.height + ROW_GAP;
-    } else if (below && e.clientY > below.top + below.height * 0.25) {
-      over = list[index + 1].id;
-    } else if (above && e.clientY < above.bottom - above.height * 0.25) {
-      over = list[index - 1].id;
-    }
-    if (next !== list) setItems(next);
-    hover(over);
-    setDrag({ id: drag.id, startY, offset: e.clientY - startY });
-  }
-
-  function onPointerUp() {
-    if (!drag) return;
-    const armed = link?.armed ? link.id : null;
-    hover(null);
-    setDrag(null);
-
-    if (armed) {
-      // Joined exercises go next to each other: the dragged one right below its target.
-      let ordered = list;
-      const target = ordered.findIndex((x) => x.id === armed);
-      const from = ordered.findIndex((x) => x.id === drag.id);
-      if (Math.abs(target - from) !== 1) {
-        const moved = ordered[from];
-        ordered = ordered.filter((x) => x.id !== drag.id);
-        ordered.splice(ordered.findIndex((x) => x.id === armed) + 1, 0, moved);
-        setItems(ordered);
-      }
-      if (ordered.some((x, i) => x.id !== exercises[i]?.id)) onReorder(ordered);
-      const a = ordered.findIndex((x) => x.id === armed);
-      const b = ordered.findIndex((x) => x.id === drag.id);
-      onGroups(joinWithNext(ordered, Math.min(a, b)));
-      navigator.vibrate?.([20, 40, 20]);
-      return;
-    }
-    if (list.some((x, i) => x.id !== exercises[i]?.id)) onReorder(list);
-  }
-
-  function onKeyDown(e: React.KeyboardEvent, index: number) {
-    const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-    const target = index + by;
-    if (!by || target < 0 || target >= list.length) return;
-    e.preventDefault();
-    const next = swap(list, index, target);
-    setItems(next);
-    onReorder(next);
-  }
-
-  function unlink(index: number) {
-    navigator.vibrate?.(10);
-    onGroups(splitAfter(list, index));
-  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Přehled tréninku">
@@ -235,11 +135,8 @@ export function OverviewScreen({
               return (
                 <li
                   key={ex.id}
-                  ref={(el) => {
-                    if (el) rows.current.set(ex.id, el);
-                    else rows.current.delete(ex.id);
-                  }}
-                  style={dragging ? { transform: `translateY(${drag.offset}px)` } : undefined}
+                  ref={rowRef(ex.id)}
+                  style={rowStyle(ex.id)}
                   className={cn("relative flex flex-col", dragging && "z-30")}
                 >
                   <div
@@ -295,11 +192,7 @@ export function OverviewScreen({
                     </button>
                     <button
                       type="button"
-                      onPointerDown={(e) => onPointerDown(e, ex.id)}
-                      onPointerMove={onPointerMove}
-                      onPointerUp={onPointerUp}
-                      onPointerCancel={onPointerUp}
-                      onKeyDown={(e) => onKeyDown(e, i)}
+                      {...handleProps(ex.id, i)}
                       aria-label={`Přesunout: ${displayName(ex)} (šipky nahoru a dolů)`}
                       className={cn(
                         "flex size-12 shrink-0 touch-none items-center justify-center self-center rounded-xl text-muted-foreground select-none",
@@ -393,10 +286,3 @@ function short(reps: number | null, durationS: number | null, weightKg: number |
   return durationS !== null ? `${amount} ${fmtNum(weightKg)} kg` : `${amount}${fmtNum(weightKg)}`;
 }
 
-const ROW_GAP = 8;
-
-function swap<T>(list: T[], a: number, b: number) {
-  const next = [...list];
-  [next[a], next[b]] = [next[b], next[a]];
-  return next;
-}
