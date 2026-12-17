@@ -10,6 +10,7 @@ import { fmtNum, parseNum } from "./format";
 import { LabelWithInfo, ScaleList } from "@/components/info-hint";
 import { SET_ISSUES, type SetIssue } from "@/lib/schemas/protocol";
 import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
+import { HoldTimer } from "./hold-timer";
 
 const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -23,6 +24,7 @@ export function SetEditor({
   initial,
   timed,
   perSide,
+  holdTimer = false,
   submitLabel,
   onSubmit,
   onDelete,
@@ -32,6 +34,8 @@ export function SetEditor({
   /** Hold in seconds (plank) instead of reps. */
   timed: boolean;
   perSide: boolean;
+  /** Timed set about to be done: offer a stopwatch that fills in the seconds. */
+  holdTimer?: boolean;
   submitLabel: string;
   onSubmit: (values: EditorValues) => void;
   onDelete?: () => void;
@@ -71,6 +75,9 @@ export function SetEditor({
 
   return (
     <div className="flex flex-col gap-4">
+      {timed && holdTimer ? (
+        <HoldTimer targetS={initial.durationS} onStop={(seconds) => setAmount(String(seconds))} />
+      ) : null}
       <div className="grid grid-cols-2 gap-3">
         <Stepper
           label="Kg"
