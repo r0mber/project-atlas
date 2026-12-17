@@ -345,7 +345,10 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   redirect(`/historie/${sessionId}?hotovo=1`);
 }
 
-/** Cancels the running workout. Logged sets stay, the workout goes back to the queue. */
+/**
+ * Cancels the running workout: the session and everything logged in it is deleted
+ * (session_exercises and session_sets cascade), the workout goes back to the queue.
+ */
 export async function abandonWorkout(sessionId: string): Promise<ActionResult> {
   await requireUser();
   if (!uuid.safeParse(sessionId).success) return fail("Neplatný trénink.");
@@ -353,7 +356,7 @@ export async function abandonWorkout(sessionId: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("workout_sessions")
-    .update({ status: "abandoned", finished_at: new Date().toISOString() })
+    .delete()
     .eq("id", sessionId)
     .eq("status", "in_progress")
     .select("planned_workout_id")

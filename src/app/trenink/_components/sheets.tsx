@@ -159,7 +159,7 @@ export function FinishSheet({
         {confirmCancel ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              Trénink se zruší a vrátí do fronty. Zapsané série zůstanou v databázi, ale nepočítají se.
+              Trénink se smaže i se zapsanými sériemi a vrátí se do fronty. Nejde to vrátit.
             </p>
             <div className="flex gap-2">
               <Button variant="secondary" className="h-12 flex-1 rounded-2xl" onClick={() => setConfirmCancel(false)}>
