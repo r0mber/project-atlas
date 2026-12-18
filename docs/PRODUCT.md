@@ -17,7 +17,7 @@
 ## Další verze
 - **v2:** grafy (max kg, objem, odhad 1RM), osobní rekordy, offline režim.
 - **v3:** trenér napojený přímo na databázi (MCP konektor do Supabase), bez kopírování.
-- **v4:** Galaxy Watch 5 Pro přes Samsung Health → Health Connect. Potřebuje malou Android „spojku“, protože PWA do Health Connect nevidí.
+- **v4:** Galaxy Watch 5 Pro: Android appka Atlas Sync čte Samsung Health (Samsung Health Data SDK) a posílá data do Atlasu, appka Atlas Watch na hodinkách ukazuje trénink a měří tep. PWA k datům hodinek přístup nemá. Podrobnosti v `docs/galaxy-watch/`.
 
 ## Stav
 - [x] Kostra appky (Next.js, Supabase, PWA, přihlášení, layout)

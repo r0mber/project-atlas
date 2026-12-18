@@ -2,7 +2,7 @@
 
 Kroky, které musí Roman udělat sám (účty, nastavení telefonu a hodinek, secrets). Kód připravuje Claude v PR. Všechno je jednorázové a u každého kroku přijde v daném PR podrobný návod.
 
-Plán a architektura: [Atlas Sync a Atlas Watch – implementační plán](https://claude.ai/artifact/S2wpbpjQ9XpxvDsgCvV7nY). Položky v [BACKLOG.md](../BACKLOG.md) US36–US40.
+Plán a architektura: [PLAN.md](PLAN.md), analýza dostupných dat: [ANALYZA.md](ANALYZA.md). Položky v [BACKLOG.md](../BACKLOG.md) US36–US40.
 
 Vybavení: Galaxy Watch 5 Pro (One UI 8 Watch, Wear OS 6), Galaxy S25 Ultra, Samsung Health 7.1.4.
 
