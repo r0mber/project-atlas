@@ -14,7 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | [#PR](https://github.com/r0mber/project-atlas/pull/PR) | [30](features/30-rekapitulace.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
+| US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | [#PR](https://github.com/r0mber/project-atlas/pull/PR) | [31](features/31-mapa-svalu.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -35,7 +35,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
-| US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
 
 ## ❓ K rozhodnutí
 
@@ -44,7 +43,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US45 | Tréninková zátěž a čerstvost | RPE × minuty, forma vs. únava v čase |
 | US46 | Skóre připravenosti | Z check-inu před tréninkem (později i z hodinek) |
 | US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
-| US48 | Výraznější levely partií | Základ hotový v US33 (#43), případně víc vizuálně |
 | US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
 | US50 | Widget na plochu (Android) | Další trénink, série, level |
 
@@ -102,3 +100,4 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US41 | Hlasové hlášení v pauze | #50 | [28](features/28-hlasove-hlaseni.md) |
 | US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
 | US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
+| US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |
