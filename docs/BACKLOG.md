@@ -14,7 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US46 | Skóre připravenosti (bez hodinek, z check-inu) | PR odkaz doplní merge | [32](features/32-pripravenost.md) | Sloučeno s ranní připraveností z US40: jedno skóre se zdrojem (`checkin`, později `watch`), zdroje se nemíchají, srovnání jen s průměrem ze stejného zdroje. Zdroj z hodinek přibude po US37. Bez SQL. |
+| US46 | Skóre připravenosti (bez hodinek, z check-inu) | [#59](https://github.com/r0mber/project-atlas/pull/59) | [32](features/32-pripravenost.md) | Sloučeno s ranní připraveností z US40: jedno skóre se zdrojem (`checkin`, později `watch`), zdroje se nemíchají, srovnání jen s průměrem ze stejného zdroje. Zdroj z hodinek přibude po US37. Bez SQL. |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
