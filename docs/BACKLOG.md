@@ -20,6 +20,8 @@ _Naposledy aktualizováno: 2026-12-18_
 
 Data přes Samsung Health → malá Android appka „Atlas Sync“ → Supabase. PWA sama data z hodinek číst neumí.
 
+Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watch/POSTUP.md](galaxy-watch/POSTUP.md).
+
 | ID | Fáze | Položka | Stav |
 |---|---|---|---|
 | US36 | 1 | Testovací APK (ověřit, že se data dají číst) | ⏸️ |
