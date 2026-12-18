@@ -14,7 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US45 | Tréninková zátěž (session RPE × minuty, ACWR) | PR_LINK | [32](features/32-treninkova-zatez.md) | Bez SQL. Po merge nahrát trenérovi nové `instrukce.md` + `atlas-format.md`. Později TRIMP z tepu (s hodinkami) |
+| US45 | Tréninková zátěž (session RPE × minuty, ACWR) | [#60](https://github.com/r0mber/project-atlas/pull/60) | [32](features/32-treninkova-zatez.md) | Bez SQL. Po merge nahrát trenérovi nové `instrukce.md` + `atlas-format.md`. Později TRIMP z tepu (s hodinkami) |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
