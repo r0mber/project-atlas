@@ -7,12 +7,14 @@ import { BodyWeight } from "@/components/progress/body-weight";
 import { Waist } from "@/components/progress/waist";
 import { VolumeStats } from "@/components/progress/volume-stats";
 import { WeeklySets } from "@/components/progress/weekly-sets";
+import { StrengthLevelsView } from "@/components/progress/strength-levels";
 import { getCatalog } from "@/lib/data/exercises";
 import { getBodyMeasurements, getBodyWeights, getProgressSets } from "@/lib/data/progress";
 import { MUSCLE_GROUPS } from "@/lib/exercises/catalog";
 import { smoothWeights, trendChange, weightsByDay, type BodyMeasurement } from "@/lib/progress/body";
 import { shortDay } from "@/lib/progress/dates";
 import { weeklySets } from "@/lib/progress/weekly";
+import { strengthLevels } from "@/lib/progress/strength";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
 import { DEFAULT_PERIOD, parsePeriod, volumeStats, type GroupKey, type PeriodKey } from "@/lib/progress/volume";
 import { cn } from "@/lib/utils";
@@ -20,24 +22,27 @@ import { EmptyState } from "@/components/atlas-logo";
 
 export const metadata: Metadata = { title: "Progres" };
 
-type Tab = "cviky" | "statistiky";
+type Tab = "cviky" | "statistiky" | "sila";
+
+const TAB_LABEL: Record<Tab, string> = { cviky: "Cviky", statistiky: "Statistiky", sila: "Síla" };
 
 const parseGroup = (v: unknown): GroupKey | null =>
   typeof v === "string" && (v === "other" || v in MUSCLE_GROUPS) ? (v as GroupKey) : null;
 
 /**
- * Two tabs: "Cviky" lists every exercise done so far (each opens its charts and records),
+ * Three tabs: "Cviky" lists every exercise done so far (each opens its charts and records), "Síla" shows the
+ * strength level of the main lifts vs body weight,
  * "Statistiky" shows lifted weight per muscle group over a chosen period, body weight and weekly sets.
  */
 export default async function ProgressPage({ searchParams }: PageProps<"/progres">) {
   const query = await searchParams;
-  const tab: Tab = query.tab === "statistiky" ? "statistiky" : "cviky";
+  const tab: Tab = query.tab === "statistiky" || query.tab === "sila" ? query.tab : "cviky";
   const period = parsePeriod(query.obdobi);
   const focus = parseGroup(query.partie);
 
   const [sets, weights, measurements, catalog] = await Promise.all([
     getProgressSets(),
-    tab === "statistiky" ? getBodyWeights() : null,
+    tab !== "cviky" ? getBodyWeights() : null,
     tab === "statistiky" ? getBodyMeasurements() : null,
     getCatalog(),
   ]);
@@ -55,11 +60,11 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   return (
     <>
       <PageHeader title="Progres" />
-      <nav aria-label="Pohled" className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-card p-1">
-        {(["cviky", "statistiky"] as const).map((t) => (
+      <nav aria-label="Pohled" className="mb-5 grid grid-cols-3 gap-1 rounded-full bg-card p-1">
+        {(["cviky", "statistiky", "sila"] as const).map((t) => (
           <Link
             key={t}
-            href={t === "cviky" ? "/progres" : href({})}
+            href={t === "cviky" ? "/progres" : t === "sila" ? "/progres?tab=sila" : href({})}
             replace
             scroll={false}
             aria-current={t === tab ? "page" : undefined}
@@ -68,7 +73,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
               t === tab ? "bg-secondary text-foreground" : "text-muted-foreground",
             )}
           >
-            {t === "cviky" ? "Cviky" : "Statistiky"}
+            {TAB_LABEL[t]}
           </Link>
         ))}
       </nav>
@@ -78,6 +83,10 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
         </p>
       ) : tab === "cviky" ? (
         <ExerciseList overviews={exerciseOverviews(sets.value)} />
+      ) : tab === "sila" ? (
+        <StrengthLevelsView
+          data={strengthLevels(sets.value, weights?.ok ? smoothWeights(weightsByDay(weights.value)) : [])}
+        />
       ) : (
         <Stats
           stats={volumeStats(sets.value, (code) => groupOf.get(code), period)}
