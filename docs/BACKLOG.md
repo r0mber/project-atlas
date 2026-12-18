@@ -34,7 +34,7 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
-| US62 | Redesign celé appky | Plánováno. Začít znovu od současného stavu appky, ne ze starých mockupů z doby PR 3. Stránka **Profil** je přeplněná (váha, složení těla, pas, levely, partie, odznaky…) a musí se rozdělit a přeuspořádat. Zahrnout i US53 (layout obrazovky tréninku). | asi ne |
+| US62 | Redesign celé appky | Plánováno. Začít znovu od současného stavu appky, ne ze starých mockupů z doby PR 3. Stránka **Profil** je přeplněná (váha, složení těla, pas, levely, partie, odznaky…) a musí se rozdělit a přeuspořádat. Zahrnout i US53 (layout obrazovky tréninku). Mapa svalů (US42, Profil › Partie): zvážit přechod na variantu B (jedna postava + detail po ťuknutí, [mockup](https://claude.ai/artifact/GD16G3nLXMREGSHZhgikWG)), protože varianta A se na displej telefonu nevejde a její hlavní výhoda (vše vidět najednou) tam padá. | asi ne |
 
 ## ❓ K rozhodnutí
 
