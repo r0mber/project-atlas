@@ -14,7 +14,6 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US46 | Skóre připravenosti (bez hodinek, z check-inu) | [#59](https://github.com/r0mber/project-atlas/pull/59) | [32](features/32-pripravenost.md) | Sloučeno s ranní připraveností z US40: jedno skóre se zdrojem (`checkin`, později `watch`), zdroje se nemíchají, srovnání jen s průměrem ze stejného zdroje. Zdroj z hodinek přibude po US37. Bez SQL. |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -102,3 +101,4 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |
 | US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | #55 | [31](features/31-mapa-svalu.md) |
+| US46 | Skóre připravenosti z check-inu (zdroj z hodinek přibude po US37) | #59 | [32](features/32-pripravenost.md) |
