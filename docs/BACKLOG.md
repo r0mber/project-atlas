@@ -6,7 +6,7 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US61**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US62**
 
 _Naposledy aktualizováno: 2026-12-18_
 
@@ -14,6 +14,8 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
+| US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | [#50](https://github.com/r0mber/project-atlas/pull/50) | [27](features/27-cile.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
+| US41 | Hlasové hlášení v pauze | [#50](https://github.com/r0mber/project-atlas/pull/50) | [28](features/28-hlasove-hlaseni.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -32,7 +34,6 @@ Data přes Samsung Health → malá Android appka „Atlas Sync“ → Supabase.
 
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
-| US41 | Hlasové hlášení v pauze | „10 s, další: dřep 80 kg × 8“. Doporučeno jako první | ne |
 | US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
 | US43 | Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
 | US44 | Úroveň síly vůči váze | Poměr k tělesné váze u hlavních cviků, Začátečník…Elita | ne |

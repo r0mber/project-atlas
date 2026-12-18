@@ -10,6 +10,7 @@ import { getGameSettings, getPauses } from "@/lib/data/game";
 import { MAX_PAUSES, PAUSE_WINDOW } from "@/lib/game/levels";
 import { addDays, todayKey, weekStart } from "@/lib/progress/dates";
 import { GameSettings } from "./_components/game-settings";
+import { VoiceSettings } from "./_components/voice-settings";
 
 export const metadata: Metadata = { title: "Nastavení" };
 
@@ -25,6 +26,7 @@ export default function SettingsPage() {
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>
+      <VoiceSettings />
       <Suspense fallback={null}>
         <GameSection />
       </Suspense>

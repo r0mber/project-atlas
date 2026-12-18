@@ -1,0 +1,110 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Voice cue during rest (US41). Setting lives in localStorage on this device:
+ * it is about the phone's speaker, not about the training data.
+ */
+export type VoiceSettings = { on: boolean; leadS: number };
+
+export const VOICE_LEADS = [5, 10, 15] as const;
+const KEY = "atlas.voice";
+const CHANGE = "atlas-voice-change";
+const DEFAULTS: VoiceSettings = { on: true, leadS: 10 };
+
+let cachedRaw: string | null | undefined;
+let cached: VoiceSettings = DEFAULTS;
+
+function read(): VoiceSettings {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    return DEFAULTS;
+  }
+  if (raw === cachedRaw) return cached;
+  cachedRaw = raw;
+  try {
+    const parsed = raw ? (JSON.parse(raw) as Partial<VoiceSettings>) : {};
+    cached = {
+      on: typeof parsed.on === "boolean" ? parsed.on : DEFAULTS.on,
+      leadS: VOICE_LEADS.includes(parsed.leadS as (typeof VOICE_LEADS)[number]) ? parsed.leadS! : DEFAULTS.leadS,
+    };
+  } catch {
+    cached = DEFAULTS;
+  }
+  return cached;
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(CHANGE, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(CHANGE, onChange);
+  };
+}
+
+export function useVoiceSettings() {
+  return useSyncExternalStore(subscribe, read, () => DEFAULTS);
+}
+
+export function saveVoiceSettings(patch: Partial<VoiceSettings>) {
+  const next = { ...read(), ...patch };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // Private mode etc.: the setting just won't stick.
+  }
+  window.dispatchEvent(new Event(CHANGE));
+  if (!next.on) window.speechSynthesis?.cancel();
+}
+
+export function voiceSupported() {
+  return typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+}
+
+/** A Czech voice installed on the device, if any (the list may load late). */
+export function czechVoice(): SpeechSynthesisVoice | null {
+  if (!voiceSupported()) return null;
+  const voices = window.speechSynthesis.getVoices();
+  return (
+    voices.find((v) => v.lang.toLowerCase() === "cs-cz" && v.localService) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith("cs")) ??
+    null
+  );
+}
+
+/** Reads `text` out loud in Czech. Cuts off anything still being read. */
+export function speak(text: string) {
+  if (!voiceSupported()) return;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "cs-CZ";
+    const voice = czechVoice();
+    if (voice) utterance.voice = voice;
+    utterance.rate = 1.05;
+    synth.speak(utterance);
+  } catch {
+    // Speech is a bonus; the beep and vibration still work.
+  }
+}
+
+/**
+ * Some browsers (iOS Safari) only allow speech that was first started from a tap.
+ * Call from the "set done" tap: a silent utterance unlocks later cues.
+ */
+let primed = false;
+export function primeVoice() {
+  if (primed || !voiceSupported()) return;
+  primed = true;
+  try {
+    const utterance = new SpeechSynthesisUtterance(" ");
+    utterance.volume = 0;
+    window.speechSynthesis.speak(utterance);
+    window.speechSynthesis.getVoices();
+  } catch {
+    primed = false;
+  }
+}
