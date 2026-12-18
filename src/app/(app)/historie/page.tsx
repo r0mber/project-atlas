@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { ChevronRight, Sparkles, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { WorkoutCalendar } from "@/components/progress/calendar";
 import { Frequency } from "@/components/progress/frequency";
@@ -35,6 +35,17 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historie
       ) : null}
       {days.ok && workouts.length ? (
         <div className="mb-6 flex flex-col gap-4">
+          <Link
+            href="/historie/rekapitulace"
+            className="flex min-h-16 items-center gap-3 rounded-2xl border border-primary/30 bg-card px-4 py-3"
+          >
+            <Sparkles className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">Rekapitulace</span>
+              <span className="text-xs text-muted-foreground">Tvůj měsíc a rok v číslech</span>
+            </div>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
           <WorkoutCalendar month={month} today={today} workouts={workouts} firstMonth={firstMonth} />
           <Frequency stats={frequencyStats(workouts.map((w) => pragueDay(w.startedAt)), today)} />
         </div>
