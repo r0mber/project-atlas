@@ -1,6 +1,6 @@
 # Atlas – pravidla pro Claude Code
 
-Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. Jak je postavená: `docs/ARCHITECTURE.md`. Specifikace funkcí: `docs/features/NN-nazev.md`.
+Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. Jak je postavená: `docs/ARCHITECTURE.md`. Specifikace funkcí: `docs/features/NN-nazev.md`. Co je hotové a co se chystá: `docs/BACKLOG.md`.
 
 @AGENTS.md
 
@@ -37,3 +37,4 @@ Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. 
 ## Postup práce
 - Jedna funkce = jedna spec v `docs/features/` + jedno PR.
 - Malá PR, popis česky, včetně „jak otestovat na náhledové URL v telefonu“.
+- Každé PR aktualizuje `docs/BACKLOG.md`: přesune položku do správného stavu a doplní odkaz na PR a spec. Nové nápady a rozhodnutí („chci“, „ne“, „později“) se zapisují tam.
