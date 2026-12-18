@@ -38,3 +38,4 @@ Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. 
 - Jedna funkce = jedna spec v `docs/features/` + jedno PR.
 - Malá PR, popis česky, včetně „jak otestovat na náhledové URL v telefonu“.
 - Každé PR aktualizuje `docs/BACKLOG.md`: přesune položku do správného stavu a doplní odkaz na PR a spec. Nové nápady a rozhodnutí („chci“, „ne“, „později“) se zapisují tam.
+- Každá položka backlogu má stálé ID `USn`. Nová položka dostane „Další volné ID“ z hlavičky `BACKLOG.md` a to číslo se v hlavičce zvýší. ID se nikdy nemění ani znovu nepoužívá. Spec, název PR, popis PR i commit uvádějí ID (např. `US41 Hlasové hlášení v pauze`).

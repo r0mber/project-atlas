@@ -6,94 +6,96 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US61**
+
 _Naposledy aktualizováno: 2026-12-18_
 
 ## 🔧 Rozpracováno
 
-| Položka | PR | Spec | Co zbývá |
-|---|---|---|---|
-| Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
+| ID | Položka | PR | Spec | Co zbývá |
+|---|---|---|---|---|
+| US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
 
 Data přes Samsung Health → malá Android appka „Atlas Sync“ → Supabase. PWA sama data z hodinek číst neumí.
 
-| # | Položka | Stav |
-|---|---|---|
-| 1 | Testovací APK (ověřit, že se data dají číst) | ⏸️ |
-| 2 | Spánek, kroky a aktivita, složení těla z hodinek | ⏸️ |
-| 3 | Atlas Watch: tep během tréninku pro trenéra | ⏸️ |
-| 4 | Kolo, běh a GPS (vzdálenost, tempo, převýšení, trasa) | ⏸️ |
-| 5 | Nadstavba: chytrá pauza, zátěž z tepu, ranní připravenost, týdenní zdravotní report, později HRV a varování před nemocí | ⏸️ |
+| ID | Fáze | Položka | Stav |
+|---|---|---|---|
+| US36 | 1 | Testovací APK (ověřit, že se data dají číst) | ⏸️ |
+| US37 | 2 | Spánek, kroky a aktivita, složení těla z hodinek | ⏸️ |
+| US38 | 3 | Atlas Watch: tep během tréninku pro trenéra | ⏸️ |
+| US39 | 4 | Kolo, běh a GPS (vzdálenost, tempo, převýšení, trasa) | ⏸️ |
+| US40 | 5 | Nadstavba: chytrá pauza, zátěž z tepu, ranní připravenost, týdenní zdravotní report, později HRV a varování před nemocí | ⏸️ |
 
 ## ⭐ Chci (z inspirace jinými appkami)
 
-| Položka | Poznámka | SQL |
-|---|---|---|
-| Hlasové hlášení v pauze | „10 s, další: dřep 80 kg × 8“. Doporučeno jako první | ne |
-| Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
-| Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
-| Úroveň síly vůči váze | Poměr k tělesné váze u hlavních cviků, Začátečník…Elita | ne |
+| ID | Položka | Poznámka | SQL |
+|---|---|---|---|
+| US41 | Hlasové hlášení v pauze | „10 s, další: dřep 80 kg × 8“. Doporučeno jako první | ne |
+| US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
+| US43 | Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
+| US44 | Úroveň síly vůči váze | Poměr k tělesné váze u hlavních cviků, Začátečník…Elita | ne |
 
 ## ❓ K rozhodnutí
 
-| Položka | Poznámka |
-|---|---|
-| Tréninková zátěž a čerstvost | RPE × minuty, forma vs. únava v čase |
-| Skóre připravenosti | Z check-inu před tréninkem (později i z hodinek) |
-| Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
-| Výraznější levely partií | Základ hotový v #43, případně víc vizuálně |
-| Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
-| Widget na plochu (Android) | Další trénink, série, level |
+| ID | Položka | Poznámka |
+|---|---|---|
+| US45 | Tréninková zátěž a čerstvost | RPE × minuty, forma vs. únava v čase |
+| US46 | Skóre připravenosti | Z check-inu před tréninkem (později i z hodinek) |
+| US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
+| US48 | Výraznější levely partií | Základ hotový v US33 (#43), případně víc vizuálně |
+| US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
+| US50 | Widget na plochu (Android) | Další trénink, série, level |
 
 ## 💤 Možná později
 
-- Kalkulačka kotoučů
-- Export všech dat do CSV (i jako ruční záloha)
-- Úprava layoutu obrazovky tréninku (varianty A/B/C v mockupu)
-- Vlastní doména
+- **US51** Kalkulačka kotoučů
+- **US52** Export všech dat do CSV (i jako ruční záloha)
+- **US53** Úprava layoutu obrazovky tréninku (varianty A/B/C v mockupu)
+- **US54** Vlastní doména
 
 ## ❌ Ne (rozhodnuto)
 
-- Automatická progrese a deloady v appce (plánuje trenér)
-- Sociální funkce, feedy, segmenty, nahrávání na Stravu
-- Vlastní GPS tracker v PWA (běh přijde z hodinek)
-- Zahřívací série v appce, fotky postavy, video u cviku, obrázek ke sdílení
-- Offline režim, tlačítko „Začínám sérii“
-- Trénink přizpůsobený gamifikaci (trenér plánuje jen podle dat)
+- **US55** Automatická progrese a deloady v appce (plánuje trenér)
+- **US56** Sociální funkce, feedy, segmenty, nahrávání na Stravu
+- **US57** Vlastní GPS tracker v PWA (běh přijde z hodinek)
+- **US58** Zahřívací série v appce, fotky postavy, video u cviku, obrázek ke sdílení
+- **US59** Offline režim, tlačítko „Začínám sérii“
+- **US60** Trénink přizpůsobený gamifikaci (trenér plánuje jen podle dat)
 
 ## ✅ Hotovo
 
-| Funkce | PR | Spec |
-|---|---|---|
-| Kostra appky (Next.js, Supabase, PWA, přihlášení) | #1 | – |
-| Import tréninku od trenéra, formát plánu | #2, #4, #16 | [01](features/01-import-treninku.md) |
-| Vzhled: ametystový přechod, logo | #3, #17, #36, #37 | – |
-| Instrukce a soubory pro trenéra | #5, #7, #15 | `trainer/` |
-| Režim tréninku: série, pauza, pořadí, drag & drop | #6, #8, #13 | [02](features/02-rezim-treninku.md) |
-| Souhrn a export protokolu | #9 | [03](features/03-souhrn-a-export.md) |
-| Progres u cviků a kalendář | #10, #11 | [04](features/04-progres-a-kalendar.md) |
-| Číselník cviků, náhrada, vynechání, swipe | #12 | [05](features/05-ciselnik-cviku.md) |
-| Vysvětlivky „i“ k RPE a check-inu | #14 | – |
-| Minule u cviku, oprava RPE swipe, stažení .json | #18, #21 | [06](features/06-minule-u-cviku.md) |
-| Přehled tréninku, přidání cviku, supersérie | #19 | [07](features/07-prehled-pridani-superserie.md) |
-| Náhrada ze stejné partie, osobní rekordy | #20 | [08](features/08-nahrada-a-rekordy.md) |
-| Trend váhy a týdenní série podle partií | #22 | [09](features/09-vaha-a-tydenni-serie.md) |
-| Ruční úprava času tréninku | #23 | [10](features/10-cas-treninku.md) |
-| Zrušený trénink se smaže | #24 | – |
-| Napojení trenéra přes MCP | #25, #26 | [11](features/11-napojeni-coache.md) |
-| Testovací databáze pro náhledy | #28 | `ARCHITECTURE.md` |
-| Časovač výdrže, cviky podle partií | #27 | [12](features/12-casovac-vydrze-a-partie.md) |
-| Dashboard na Domů | #30 | [13](features/13-dashboard.md) |
-| Přehled tréninku na celou obrazovku | #31 | [14](features/14-prehled-treninku.md) |
-| Plán před tréninkem a jeho úpravy | #32, #33 | [15](features/15-plan-pred-treninkem.md), [16](features/16-upravy-planu.md) |
-| Statistiky: zvednuto podle partií | #34, #40 | [17](features/17-statistiky.md), [21](features/21-hodnoty-v-grafech-a-vaha.md) |
-| Souhrn po tréninku + průměr 6 týdnů | #35 | [18](features/18-souhrn-po-treninku.md) |
-| Gamifikace: XP, úrovně, série, odznaky, výzvy | #38 | [19](features/19-gamifikace.md) |
-| Přidat cvik v plánu před tréninkem | #39 | [20](features/20-pridat-cvik-pred-treninkem.md) |
-| Zápis tělesné váhy | #41 | [22](features/22-zapis-vahy.md) |
-| Složení těla (US9) | #42 | [23](features/23-slozeni-tela.md) |
-| Levely partií | #43 | [24](features/24-levely-partii.md) |
-| Rychlost (Frankfurt, okamžité načítání) | #44 | [25](features/25-rychlost.md) |
-| Obvod pasu u měření těla (US10) | #45 | [26](features/26-obvod-pasu.md) |
-| Cíle s trenérem (US11) | #46 | [27](features/27-cile.md) |
+| ID | Funkce | PR | Spec |
+|---|---|---|---|
+| US12 | Kostra appky (Next.js, Supabase, PWA, přihlášení) | #1 | – |
+| US13 | Import tréninku od trenéra, formát plánu | #2, #4, #16 | [01](features/01-import-treninku.md) |
+| US14 | Vzhled: ametystový přechod, logo | #3, #17, #36, #37 | – |
+| US15 | Instrukce a soubory pro trenéra | #5, #7, #15 | `trainer/` |
+| US16 | Režim tréninku: série, pauza, pořadí, drag & drop | #6, #8, #13 | [02](features/02-rezim-treninku.md) |
+| US17 | Souhrn a export protokolu | #9 | [03](features/03-souhrn-a-export.md) |
+| US2 | Progres u cviků a kalendář | #10, #11 | [04](features/04-progres-a-kalendar.md) |
+| US18 | Číselník cviků, náhrada, vynechání, swipe | #12 | [05](features/05-ciselnik-cviku.md) |
+| US19 | Vysvětlivky „i“ k RPE a check-inu | #14 | – |
+| US8 | Minule u cviku, oprava RPE swipe, stažení .json | #18, #21 | [06](features/06-minule-u-cviku.md) |
+| US20 | Přehled tréninku, přidání cviku, supersérie | #19 | [07](features/07-prehled-pridani-superserie.md) |
+| US1, US4 | Náhrada ze stejné partie, osobní rekordy | #20 | [08](features/08-nahrada-a-rekordy.md) |
+| US3, US5 | Trend váhy a týdenní série podle partií | #22 | [09](features/09-vaha-a-tydenni-serie.md) |
+| US6 | Ruční úprava času tréninku | #23 | [10](features/10-cas-treninku.md) |
+| US21 | Zrušený trénink se smaže | #24 | – |
+| US22 | Napojení trenéra přes MCP | #25, #26 | [11](features/11-napojeni-coache.md) |
+| US23 | Testovací databáze pro náhledy | #28 | `ARCHITECTURE.md` |
+| US24 | Časovač výdrže, cviky podle partií | #27 | [12](features/12-casovac-vydrze-a-partie.md) |
+| US25 | Dashboard na Domů | #30 | [13](features/13-dashboard.md) |
+| US26 | Přehled tréninku na celou obrazovku | #31 | [14](features/14-prehled-treninku.md) |
+| US27 | Plán před tréninkem a jeho úpravy | #32, #33 | [15](features/15-plan-pred-treninkem.md), [16](features/16-upravy-planu.md) |
+| US28 | Statistiky: zvednuto podle partií | #34, #40 | [17](features/17-statistiky.md), [21](features/21-hodnoty-v-grafech-a-vaha.md) |
+| US29 | Souhrn po tréninku + průměr 6 týdnů | #35 | [18](features/18-souhrn-po-treninku.md) |
+| US30 | Gamifikace: XP, úrovně, série, odznaky, výzvy | #38 | [19](features/19-gamifikace.md) |
+| US31 | Přidat cvik v plánu před tréninkem | #39 | [20](features/20-pridat-cvik-pred-treninkem.md) |
+| US32 | Zápis tělesné váhy | #41 | [22](features/22-zapis-vahy.md) |
+| US9 | Složení těla | #42 | [23](features/23-slozeni-tela.md) |
+| US33 | Levely partií | #43 | [24](features/24-levely-partii.md) |
+| US34 | Rychlost (Frankfurt, okamžité načítání) | #44 | [25](features/25-rychlost.md) |
+| US10 | Obvod pasu u měření těla | #45 | [26](features/26-obvod-pasu.md) |
+| US11 | Cíle s trenérem | #46 | [27](features/27-cile.md) |
