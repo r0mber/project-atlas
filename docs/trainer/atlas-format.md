@@ -117,6 +117,7 @@ NovýCvik = {
   "days_since_last": integer | null,           // null = první trénink v appce
   "checkin": { "sleep": 1–5, "energy": 1–5, "soreness": 1–5, "pain": string?, "note": string?, "body_weight_kg": number? },
       // sleep 1 špatně…5 výborně, energy 1 bez energie…5 nabitý, soreness 1 nic…5 hodně
+  "readiness"?: { "score": 0–100, "source": "checkin" | "watch", "baseline": 0–100 | null, "diff_vs_baseline": integer | null },
   "exercises": [
     { "type": "strength", "name", "exercise_id"?, "status": "done"|"partial"|"skipped"|"replaced",
       "replaced_with"?, "replaced_with_id"?, "skip_reason"?, "skip_note"?, "pain"?, "added"?, "superset"?,
@@ -152,6 +153,7 @@ VýsledekVýzvy = { "id", "title", "xp", "result": "completed" | "failed" | "not
 - `superset`: písmeno supersérie, jak jsem ji opravdu cvičil. Supersérie můžu v posilovně spojit i rozpojit, takže se může lišit od `group` v plánu.
 - `pain` u cviku: co bolelo nebo píchlo právě při tomhle cviku. `checkin.pain` je obecná bolest před tréninkem.
 - `checkin.body_weight_kg`: moje tělesná váha v den tréninku, když jsem ji zadal.
+- `readiness`: skóre připravenosti 0–100. `source` říká, odkud je: `checkin` = z mého check-inu (spánek 35 %, energie 40 %, svalovka 25 % obráceně), později `watch` = z hodinek (Samsung Energy score). `baseline` je můj průměr z posledních 10 měření **ze stejného zdroje** před tímto tréninkem (`null`, dokud nejsou aspoň 3), `diff_vs_baseline` = rozdíl. Zdroje nemíchej a neporovnávej mezi sebou, check-in je subjektivní pocit, tak mu dej odpovídající váhu. Jak s tím naložit v plánu, rozhoduješ ty.
 - Důvody (`skip_reason`): `time` nestíhám, `fatigue` únava, `pain` bolest nebo zranění, `occupied` obsazeno, `equipment` chybí vybavení, `other` jiné (vysvětlení v poznámce).
 - `rest_s` u série je skutečná pauza po ní, v sekundách, až do další série celého tréninku. U poslední série cviku je to tedy pauza před dalším cvikem (přechod). U kardia `rest_s` = pauza po něm. `null` = poslední věc v tréninku.
 - Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.

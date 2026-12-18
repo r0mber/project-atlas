@@ -14,6 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
+| US46 | Skóre připravenosti (bez hodinek, z check-inu) | PR odkaz doplní merge | [32](features/32-pripravenost.md) | Sloučeno s ranní připraveností z US40: jedno skóre se zdrojem (`checkin`, později `watch`), zdroje se nemíchají, srovnání jen s průměrem ze stejného zdroje. Zdroj z hodinek přibude po US37. Bez SQL. |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -28,7 +29,7 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US37 | 2 | Spánek, kroky a aktivita, složení těla z hodinek | ⏸️ |
 | US38 | 3 | Atlas Watch: tep během tréninku pro trenéra | ⏸️ |
 | US39 | 4 | Kolo, běh a GPS (vzdálenost, tempo, převýšení, trasa) | ⏸️ |
-| US40 | 5 | Nadstavba: chytrá pauza, zátěž z tepu, ranní připravenost, týdenní zdravotní report, později HRV a varování před nemocí | ⏸️ |
+| US40 | 5 | Nadstavba: chytrá pauza, zátěž z tepu, týdenní zdravotní report, později HRV a varování před nemocí. Ranní připravenost z hodinek je sloučená do US46 (druhý zdroj stejného skóre). | ⏸️ |
 
 ## ⭐ Chci
 
@@ -41,7 +42,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | ID | Položka | Poznámka |
 |---|---|---|
 | US45 | Tréninková zátěž a čerstvost | RPE × minuty, forma vs. únava v čase |
-| US46 | Skóre připravenosti | Z check-inu před tréninkem (později i z hodinek) |
 | US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
 | US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
 | US50 | Widget na plochu (Android) | Další trénink, série, level |

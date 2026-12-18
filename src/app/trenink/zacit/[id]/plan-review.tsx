@@ -12,6 +12,7 @@ import type { CatalogExercise } from "@/lib/exercises/catalog";
 import { ROW_GAP, useDragList } from "../../_components/use-drag-list";
 import { ReplaceSheet, type Replacement } from "../../_components/replace-sheet";
 import { CheckInForm } from "./checkin-form";
+import type { Baseline } from "@/lib/readiness";
 
 export type PlanRow = {
   /** Plan index as a string (list key); "add-…" for an exercise added here. */
@@ -46,11 +47,13 @@ export function PlanReview({
   rows: initial,
   catalog: initialCatalog,
   lastByCode,
+  readiness,
 }: {
   plannedId: string;
   rows: PlanRow[];
   catalog: CatalogExercise[];
   lastByCode: LastByCode;
+  readiness: { baseline: Baseline | null; count: number };
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [rows, setRows] = useState(initial);
@@ -287,7 +290,7 @@ export function PlanReview({
           <Button variant="ghost" className="-ml-2 h-11 w-fit rounded-full px-3 text-muted-foreground" onClick={() => setStep(1)}>
             Zpět na plán
           </Button>
-          <CheckInForm plannedId={plannedId} layout={layout} />
+          <CheckInForm plannedId={plannedId} layout={layout} readiness={readiness} />
         </>
       )}
 
