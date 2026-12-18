@@ -38,4 +38,6 @@ Atlas je osobní tréninkový deník (PWA). Co appka dělá: `docs/PRODUCT.md`. 
 - Jedna funkce = jedna spec v `docs/features/` + jedno PR.
 - Malá PR, popis česky, včetně „jak otestovat na náhledové URL v telefonu“.
 - Každé PR aktualizuje `docs/BACKLOG.md`: přesune položku do správného stavu a doplní odkaz na PR a spec. Položka jde do „Rozpracováno“ hned, jak se na ní začne pracovat (první commit nebo PR), ne až při merge. Nové nápady a rozhodnutí („chci“, „ne“, „později“) se zapisují tam.
+- Backlog se aktualizuje přímo ve feature PR: v posledním commitu před merge přesuň položku rovnou do „Hotovo“ (s číslem PR a odkazem na spec). Žádná samostatná PR jen kvůli backlogu po merge.
+- Změny jen v `docs/` a `*.md` na Vercelu build přeskočí (`scripts/vercel-ignore.sh` ve `vercel.json`). Appka proto nesmí za běhu ani při buildu číst soubory z `docs/` ani žádné `.md`.
 - Každá položka backlogu má stálé ID `USn`. Nová položka dostane „Další volné ID“ z hlavičky `BACKLOG.md` a to číslo se v hlavičce zvýší. ID se nikdy nemění ani znovu nepoužívá. Spec, název PR, popis PR i commit uvádějí ID (např. `US41 Hlasové hlášení v pauze`).
