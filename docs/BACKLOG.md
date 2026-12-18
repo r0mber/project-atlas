@@ -14,8 +14,6 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | [#50](https://github.com/r0mber/project-atlas/pull/50) | [27](features/27-cile.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
-| US41 | Hlasové hlášení v pauze | [#50](https://github.com/r0mber/project-atlas/pull/50) | [28](features/28-hlasove-hlaseni.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -102,3 +100,5 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US34 | Rychlost (Frankfurt, okamžité načítání) | #44 | [25](features/25-rychlost.md) |
 | US10 | Obvod pasu u měření těla | #45 | [26](features/26-obvod-pasu.md) |
 | US11 | Cíle s trenérem | #46 | [27](features/27-cile.md) |
+| US41 | Hlasové hlášení v pauze | #50 | [28](features/28-hlasove-hlaseni.md) |
+| US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
