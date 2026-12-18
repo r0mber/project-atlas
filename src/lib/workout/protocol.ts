@@ -94,6 +94,7 @@ export function buildProtocol(
     }),
     rest_summary: restSummary(rests),
     session_rpe: session.sessionRpe,
+    session_load: session.sessionRpe !== null ? Math.round(session.sessionRpe * durationMin) : null,
     notes: optional(session.notes),
     game,
   };

@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SET_ISSUE_LABEL } from "@/lib/workout/skip";
 import { DeleteWorkout } from "./delete-button";
+import { EditRpe } from "./edit-rpe";
 import { EditTimes } from "./edit-times";
 import { ExportPanel } from "./export-panel";
 import { SummaryView } from "./summary-view";
@@ -104,8 +105,16 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
           {daysSinceLabel(protocol.days_since_last)}
         </span>
         <h1 className="font-heading text-[28px] font-bold tracking-tight md:text-4xl">{protocol.workout_title}</h1>
-        <span className="text-[13px] text-muted-foreground">Délka {protocol.duration_min} min</span>
-        <EditTimes id={session.id} startedAt={protocol.started_at} finishedAt={protocol.finished_at} />
+        <span className="text-[13px] text-muted-foreground">
+          Délka {protocol.duration_min} min ·{" "}
+          {protocol.session_load != null
+            ? `RPE ${num.format(protocol.session_rpe ?? 0)} · zátěž ${num.format(protocol.session_load)} AU`
+            : "bez RPE, zátěž se nepočítá"}
+        </span>
+        <div className="-ml-3 flex flex-wrap items-start">
+          <EditTimes id={session.id} startedAt={protocol.started_at} finishedAt={protocol.finished_at} />
+          <EditRpe id={session.id} sessionRpe={protocol.session_rpe} />
+        </div>
       </header>
 
       <div className="flex flex-col gap-5">
@@ -223,6 +232,7 @@ function Stats({ protocol }: { protocol: Protocol }) {
     { label: "Série", value: String(strengthSets.length) },
     { label: "Objem", value: `${num.format(Math.round(volume))} kg` },
     { label: "Celkové RPE", value: protocol.session_rpe !== null ? `${num.format(protocol.session_rpe)}/10` : "–" },
+    { label: "Zátěž", value: protocol.session_load != null ? `${num.format(protocol.session_load)} AU` : "–" },
     {
       label: "Pauza mezi sériemi",
       value: rest?.between_sets_avg_s != null ? `⌀ ${fmtRest(rest.between_sets_avg_s)}` : "–",

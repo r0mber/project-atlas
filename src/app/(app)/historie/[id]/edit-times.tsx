@@ -59,7 +59,7 @@ export function EditTimes({ id, startedAt, finishedAt }: { id: string; startedAt
         type="button"
         variant="ghost"
         onClick={openForm}
-        className="-ml-3 h-11 self-start rounded-xl px-3 text-sm text-muted-foreground"
+        className="h-11 self-start rounded-xl px-3 text-sm text-muted-foreground"
       >
         <Pencil aria-hidden="true" />
         Upravit čas
@@ -68,7 +68,7 @@ export function EditTimes({ id, startedAt, finishedAt }: { id: string; startedAt
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-3 rounded-2xl bg-card p-4">
+    <div className="mt-2 flex w-full flex-col gap-3 rounded-2xl bg-card p-4">
       <div className="grid grid-cols-2 gap-2">
         <label className="col-span-2 flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Datum</span>

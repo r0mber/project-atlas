@@ -21,6 +21,7 @@ import { compositionSeries, seriesChange, smoothWeights, trendChange, weightsByD
 import { addDays, daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
 import { exerciseMode, exerciseOverviews, personalRecords, sessionPoints, type ProgressSet } from "@/lib/progress/stats";
 import { weeklySets } from "@/lib/progress/weekly";
+import { defaultLoadRange, trainingLoad, type CurrentLoad } from "@/lib/progress/load";
 import { buildProtocol } from "@/lib/workout/protocol";
 import { sessionRecords } from "@/lib/workout/records";
 import { describeGameError, getBadges, getGame } from "@/lib/data/game";
@@ -229,6 +230,25 @@ const COMPOSITION_NOTE =
   "Waist circumference (cm) is measured by hand with a tape (morning, fasted, at the navel, after breathing out): " +
   "weight going up with a steady waist suggests muscle, a growing waist suggests fat.";
 
+const LOAD_NOTE =
+  "Session RPE method: load = session_rpe (whole workout, 1-10, entered at the end or later) x duration_min, in AU. " +
+  "Workouts without session_rpe are not estimated: load null, missing_rpe true, counted in missing_count. Weeks run " +
+  "Monday-Sunday (Europe/Prague). acute_7d = rolling last 7 days incl. today, week_to_date = this calendar week. " +
+  "chronic_6w = average weekly load_sum of the finished weeks before this one (max 6, counted from the first week with " +
+  "load data); acwr = acute_7d / chronic_6w, null with acwr_reason insufficient_history until 4 finished weeks exist. " +
+  "Per week: chronic_6w and acwr use that week's load_sum; monotony = mean / SD of daily load over 7 days (rest days 0), " +
+  "strain = load_sum x monotony, both null for the running week. With 2-3 workouts a week monotony says little. " +
+  "Atlas only reports numbers; it never recommends.";
+
+const loadSummary = (c: CurrentLoad) => ({
+  acute_7d: c.acute_7d,
+  week_to_date: c.week_to_date,
+  chronic_6w: c.chronic_6w,
+  acwr: c.acwr,
+  ...(c.acwr_reason ? { acwr_reason: c.acwr_reason } : {}),
+  missing_rpe_7d: c.missing_7d,
+});
+
 export function registerCoachTools(server: McpServer) {
   server.registerTool(
     "atlas_overview",
@@ -237,7 +257,8 @@ export function registerCoachTools(server: McpServer) {
       description:
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
-        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), active goals with progress, work sets per muscle group for the last 4 weeks " +
+        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), " +
+        "training load in short (acute 7 days, this week, chronic, ACWR), active goals with progress, work sets per muscle group for the last 4 weeks " +
         "and the game levels of the muscle groups (informative only, never a reason to change the plan).",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
@@ -247,7 +268,7 @@ export function registerCoachTools(server: McpServer) {
         const today = todayKey();
         const setsPromise = getProgressSets();
         const goalsPromise = setsPromise.then((s) => getGoals(s.ok ? { sets: s.value } : {}));
-        const [finished, queue, active, sets, catalog, weight, composition, game, goals] = await Promise.all([
+        const [finished, queue, active, sets, catalog, weight, composition, game, goals, allFinished] = await Promise.all([
           getFinishedSessions(500),
           getQueue(),
           getActiveSession(),
@@ -257,8 +278,11 @@ export function registerCoachTools(server: McpServer) {
           bodyComposition(),
           gameOrNull(),
           goalsPromise,
+          getFinishedSessions(2000),
         ]);
         const workouts = unwrap(finished);
+        const loadRange = defaultLoadRange(today);
+        const load = allFinished.ok ? trainingLoad(allFinished.value, loadRange.from, loadRange.to, today).current : null;
         const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
         const groupOf = (code: string) => groupByCode.get(code);
         const weekly = weeklySets(unwrap(sets), groupOf, 4, today);
@@ -283,6 +307,9 @@ export function registerCoachTools(server: McpServer) {
           last_trained_by_muscle_group: lastByGroup(unwrap(sets), groupOf, today),
           body_weight: weight.summary,
           body_composition: composition.summary,
+          training_load: load
+            ? { note: "Session RPE x minutes (AU). Details and weeks: get_training_load.", ...loadSummary(load) }
+            : null,
           active_goals: goals.ok
             ? sortGoals(goals.value.filter((g) => g.status === "active")).map((g) => ({
                 code: g.code,
@@ -628,6 +655,44 @@ export function registerCoachTools(server: McpServer) {
           weeks: weekly.weeks,
           workouts: perWeek,
           groups: weekly.groups.map((g) => ({ group: g.group, label: g.label, sets: g.counts })),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "get_training_load",
+    {
+      title: "Tréninková zátěž",
+      description:
+        "Training load by the session RPE method (session_rpe x duration_min, AU): every workout in the range, " +
+        "weekly sums (Monday-Sunday) with missing-RPE count, monotony, strain, chronic average and ACWR, and the " +
+        "current numbers (acute 7 days, this week, chronic 6 weeks, ACWR). Default range: the last 12 weeks.",
+      inputSchema: z.object(rangeShape),
+      annotations: { readOnlyHint: true },
+    },
+    ({ from, to }) =>
+      run(async () => {
+        const today = todayKey();
+        const def = defaultLoadRange(today);
+        const range = { from: from ?? (to ? addDays(to, -83) : def.from), to: to ?? def.to };
+        if (range.from > range.to) throw new ToolError("`from` must not be after `to`.");
+        if (daysBetween(range.from, range.to) > 366 * 2) throw new ToolError("Range can be at most 2 years.");
+        const all = unwrap(await getFinishedSessions(5000));
+        const load = trainingLoad(all, range.from, range.to, today);
+        return json({
+          note: LOAD_NOTE,
+          range,
+          sessions: load.sessions,
+          weeks: load.weeks.map(({ current, ...w }) => ({ ...w, ...(current ? { running: true } : {}) })),
+          current: {
+            acute_7d: load.current.acute_7d,
+            week_to_date: load.current.week_to_date,
+            chronic_6w: load.current.chronic_6w,
+            chronic_weeks: load.current.chronic_weeks,
+            acwr: load.current.acwr,
+            ...(load.current.acwr_reason ? { acwr_reason: load.current.acwr_reason } : {}),
+            missing_rpe_7d: load.current.missing_7d,
+          },
         });
       }),
   );

@@ -7,12 +7,15 @@ import { BodyWeight } from "@/components/progress/body-weight";
 import { Waist } from "@/components/progress/waist";
 import { VolumeStats } from "@/components/progress/volume-stats";
 import { WeeklySets } from "@/components/progress/weekly-sets";
+import { TrainingLoad } from "@/components/progress/training-load";
+import { getFinishedSessions } from "@/lib/data/workout-sessions";
+import { defaultLoadRange, trainingLoad } from "@/lib/progress/load";
 import { StrengthLevelsView } from "@/components/progress/strength-levels";
 import { getCatalog } from "@/lib/data/exercises";
 import { getBodyMeasurements, getBodyWeights, getProgressSets } from "@/lib/data/progress";
 import { MUSCLE_GROUPS } from "@/lib/exercises/catalog";
 import { smoothWeights, trendChange, weightsByDay, type BodyMeasurement } from "@/lib/progress/body";
-import { shortDay } from "@/lib/progress/dates";
+import { shortDay, todayKey } from "@/lib/progress/dates";
 import { weeklySets } from "@/lib/progress/weekly";
 import { strengthLevels } from "@/lib/progress/strength";
 import { exerciseOverviews, fmtMetric, METRICS, progressHref } from "@/lib/progress/stats";
@@ -32,7 +35,7 @@ const parseGroup = (v: unknown): GroupKey | null =>
 /**
  * Three tabs: "Cviky" lists every exercise done so far (each opens its charts and records), "Síla" shows the
  * strength level of the main lifts vs body weight,
- * "Statistiky" shows lifted weight per muscle group over a chosen period, body weight and weekly sets.
+ * "Statistiky" shows lifted weight per muscle group over a chosen period, weekly sets, training load and body weight.
  */
 export default async function ProgressPage({ searchParams }: PageProps<"/progres">) {
   const query = await searchParams;
@@ -40,12 +43,16 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   const period = parsePeriod(query.obdobi);
   const focus = parseGroup(query.partie);
 
-  const [sets, weights, measurements, catalog] = await Promise.all([
+  const [sets, weights, measurements, catalog, finished] = await Promise.all([
     getProgressSets(),
     tab !== "cviky" ? getBodyWeights() : null,
     tab === "statistiky" ? getBodyMeasurements() : null,
     getCatalog(),
+    tab === "statistiky" ? getFinishedSessions(2000) : null,
   ]);
+  const today = todayKey();
+  const range = defaultLoadRange(today);
+  const load = finished?.ok && finished.value.length ? trainingLoad(finished.value, range.from, range.to, today) : null;
   const groupOf = new Map(catalog.ok ? catalog.value.map((e) => [e.code, e.muscleGroup]) : []);
 
   const href = (q: { obdobi?: PeriodKey; partie?: GroupKey | null }) => {
@@ -93,6 +100,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
           weekly={sets.value.length ? weeklySets(sets.value, (code) => groupOf.get(code)) : null}
           weights={weights?.ok ? weights.value : []}
           measurements={measurements?.ok ? measurements.value : []}
+          load={load}
           focus={focus}
           href={href}
         />
@@ -106,6 +114,7 @@ function Stats({
   weekly,
   weights,
   measurements,
+  load,
   focus,
   href,
 }: {
@@ -113,6 +122,7 @@ function Stats({
   weekly: ReturnType<typeof weeklySets> | null;
   weights: { startedAt: string; kg: number }[];
   measurements: BodyMeasurement[];
+  load: ReturnType<typeof trainingLoad> | null;
   focus: GroupKey | null;
   href: (q: { obdobi?: PeriodKey; partie?: GroupKey | null }) => string;
 }) {
@@ -121,6 +131,7 @@ function Stats({
     <div className="flex flex-col gap-5">
       <VolumeStats data={stats} focus={focus} href={href} />
       {weekly ? <WeeklySets data={weekly} /> : null}
+      {load ? <TrainingLoad weeks={load.weeks} current={load.current} /> : null}
       <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />
       <Waist measurements={measurements} weights={smoothed} />
       <BodyComposition measurements={measurements} />

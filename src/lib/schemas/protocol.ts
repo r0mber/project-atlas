@@ -125,6 +125,8 @@ export const protocolSchema = z
       .strict()
       .optional(),
     session_rpe: z.number().min(1).max(10).nullable(),
+    /** Training load = session_rpe × duration_min (AU); null without session_rpe. */
+    session_load: z.number().int().min(0).nullable().optional(),
     notes: optionalText(2000),
     /** Game summary of this workout (XP, level, new badges); only informative, never a reason to change the plan. */
     game: z
