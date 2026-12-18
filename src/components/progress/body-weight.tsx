@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
- * Body weight from check-ins: single readings as dots with their value, the smoothed average as a line.
+ * Body weight from check-ins and morning measurements: single readings as dots with their value, the smoothed average as a line.
  * Always rendered, so it is clear where the weight comes from even before the first reading.
  */
 export function BodyWeight({
@@ -26,7 +26,7 @@ export function BodyWeight({
     <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4 md:p-5">
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col">
-          <h2 className="text-xs font-semibold text-muted-foreground">Vývoj tělesné váhy (průměr)</h2>
+          <h2 className="text-xs font-semibold text-muted-foreground">Vývoj tělesné váhy (týdenní průměr)</h2>
           <span className="font-heading text-[26px] leading-tight font-bold tabular-nums">
             {last ? `${fmtNum(round1(last.trend))} kg` : "–"}
           </span>
@@ -43,7 +43,7 @@ export function BodyWeight({
       {points.length >= 2 ? <Chart points={points} /> : null}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {points.length >= 2
-          ? "Tečky jsou jednotlivá vážení (z check-inu nebo zapsaná v Profilu), čára je vyhlazený průměr (zhruba týden), aby výkyvy neklamaly."
+          ? "Tečky jsou jednotlivá vážení (ranní měření v Profilu i check-in před tréninkem, jeden společný trend), čára je klouzavý týdenní průměr, aby denní výkyvy neklamaly."
           : points.length === 1
             ? "Graf se ukáže od dvou vážení. Váhu zapíšeš v Profilu nebo při check-inu před tréninkem."
             : "Zatím tu není žádné vážení. Váhu zapíšeš v Profilu nebo při check-inu před tréninkem, graf se ukáže od dvou vážení."}

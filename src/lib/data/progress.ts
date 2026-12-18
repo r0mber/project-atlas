@@ -1,4 +1,5 @@
 import "server-only";
+import type { BodyMeasurement } from "@/lib/progress/body";
 import { db } from "@/lib/db";
 import type { ProgressSet } from "@/lib/progress/stats";
 import { matchByName, type CatalogExercise } from "@/lib/exercises/catalog";
@@ -253,7 +254,6 @@ export async function getRecordBook(before?: string): Promise<Result<RecordBook>
   return { ok: true, value: book };
 }
 
-/** Body weight from the check-ins of finished workouts, oldest first. */
 /** Error codes for a table that does not exist yet (migration not run). */
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 
@@ -295,5 +295,53 @@ export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: 
     if (!data || data.length < PAGE) break;
   }
   out.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return { ok: true, value: out };
+}
+
+/** Columns added by migration 20261226000000_body_composition.sql. */
+const COMPOSITION_COLUMNS = "day, measured_at, kg, muscle_kg, fat_pct, fat_kg, water_kg, bmi, bmr_kcal";
+/** Undefined column (composition migration not run yet). */
+const MISSING_COLUMN = new Set(["42703", "PGRST204"]);
+
+const numOrNull = (v: unknown) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Morning measurements entered in Profil (table body_weights), oldest first, with the optional body composition
+ * from the watch. Before the composition migration runs, only day and kg are filled.
+ */
+export async function getBodyMeasurements(): Promise<Result<BodyMeasurement[]>> {
+  const { supabase } = await db();
+  const out: BodyMeasurement[] = [];
+  let columns = COMPOSITION_COLUMNS;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("body_weights")
+      .select(columns)
+      .order("day")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      if (error.code && MISSING_TABLE.has(error.code)) break;
+      if (error.code && MISSING_COLUMN.has(error.code) && columns !== "day, measured_at, kg") {
+        columns = "day, measured_at, kg";
+        from -= PAGE;
+        continue;
+      }
+      return { ok: false, error: `Chyba databáze: ${error.message}` };
+    }
+    for (const r of (data ?? []) as unknown as Record<string, unknown>[]) {
+      out.push({
+        day: String(r.day),
+        measuredAt: String(r.measured_at),
+        kg: Number(r.kg),
+        muscleKg: numOrNull(r.muscle_kg),
+        fatPct: numOrNull(r.fat_pct),
+        fatKg: numOrNull(r.fat_kg),
+        waterKg: numOrNull(r.water_kg),
+        bmi: numOrNull(r.bmi),
+        bmrKcal: numOrNull(r.bmr_kcal),
+      });
+    }
+    if (!data || data.length < PAGE) break;
+  }
   return { ok: true, value: out };
 }
