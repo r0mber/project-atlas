@@ -16,6 +16,8 @@ export type ProgressSet = {
   reps: number | null;
   durationS: number | null;
   weightKg: number | null;
+  /** RPE of the set when logged (used by goals with an RPE limit). */
+  rpe?: number | null;
 };
 
 /** What we can measure on an exercise: weights, bodyweight reps, or holds. */

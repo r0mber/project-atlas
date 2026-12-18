@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronRight, CircleCheck, Download, Play, Timer, Trophy, X } from "lucide-react";
+import { ChevronRight, CircleCheck, Download, Play, Target, Timer, Trophy, X } from "lucide-react";
 import { AtlasMark } from "@/components/atlas-logo";
 import { Button } from "@/components/ui/button";
 import { getQueue, type QueuedWorkout } from "@/lib/data/planned-workouts";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
 import { getGame } from "@/lib/data/game";
 import { GameStrip, NeglectedLine } from "@/components/game/game-strip";
+import { GoalCard } from "@/components/goals/goal-card";
+import { getGoals, sortGoals, type GoalWithProgress } from "@/lib/data/goals";
 
 function todayLabel() {
   const text = new Intl.DateTimeFormat("cs-CZ", {
@@ -29,14 +31,18 @@ function todayLabel() {
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Render per request so the date is always today.
   await connection();
-  const [queue, active, finished, sets, catalog, params, gameRes] = await Promise.all([
+  const setsPromise = getProgressSets();
+  // Goals reuse the sets loaded for the dashboard.
+  const goalsPromise = setsPromise.then((s) => getGoals(s.ok ? { sets: s.value } : {}));
+  const [queue, active, finished, sets, catalog, params, gameRes, goals] = await Promise.all([
     getQueue(),
     getActiveSession(),
     getFinishedSessions(400),
-    getProgressSets(),
+    setsPromise,
     getCatalog(),
     searchParams,
     getGame(),
+    goalsPromise,
   ]);
   const game = gameRes.ok && gameRes.value.settings.enabled ? gameRes.value : null;
   const [next, ...rest] = queue.ok ? queue.items : [];
@@ -101,6 +107,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <EmptyNext />
         )}
 
+        {goals.ok ? (
+          <Goals goals={sortGoals(goals.value.filter((g) => g.status === "active"))} today={today} />
+        ) : (
+          <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">{goals.error}</p>
+        )}
+
         {stats && sessions.length ? (
           <>
             <StatTiles stats={stats} />
@@ -129,6 +141,37 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** Active goals with progress; a quiet link to add one when there are none. */
+function Goals({ goals, today }: { goals: GoalWithProgress[]; today: string }) {
+  if (!goals.length) {
+    return (
+      <Link href="/cile" className="flex min-h-12 items-center gap-2.5 rounded-[20px] bg-card px-4 py-3 text-sm">
+        <Target className="size-5 shrink-0 text-primary" aria-hidden="true" />
+        <span className="flex-1 text-muted-foreground">Cíle: přidej cíl domluvený s trenérem</span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-2.5" aria-label="Cíle">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-heading text-[17px] font-bold">Cíle</h2>
+        <Link href="/cile" className="-my-2 flex h-11 items-center gap-0.5 text-sm font-semibold text-primary">
+          Vše
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+      <ul className="grid gap-2.5 md:grid-cols-2">
+        {goals.map((g) => (
+          <li key={g.code}>
+            <GoalCard goal={g} today={today} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

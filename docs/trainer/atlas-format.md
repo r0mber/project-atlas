@@ -206,3 +206,49 @@ Pravidlo (podle "type"; vše se počítá z celé historie):
   { "type": "all" | "any", "rules": [ Pravidlo ] }           // kombinace (všechna / aspoň jedno)
 ```
 Partie (`group`): `chest`, `back`, `shoulders`, `arms`, `legs`, `glutes`, `core`, `full_body`, `cardio`.
+
+# Cíle `atlas.goals/v1`
+
+Cíle, na kterých se se mnou domluvíš. Appka z dat počítá, jak daleko od nich jsem, a splněný cíl sama označí `achieved` s datem. Cíle nedávají XP a nejsou důvod měnit plán. Přes konektor: `get_goals` (cíle + aktuální hodnota a progres), `upsert_goals` (přidá nové nebo upraví podle `code`). Nic se nemaže: cíl vyřadíš s `"status": "dropped"`. **Zapisuj jen po mém souhlasu.**
+
+```
+upsert_goals({ "goals": [ Cíl, ... ] })   // max 50 najednou, každý cíl posílej celý
+
+Cíl:
+{
+  "code": string,                 // malá písmena bez diakritiky, číslice a pomlčky, max 60; podle něj se cíl upravuje
+  "title": string,                // max 80, česky, krátce: "Bench 100 kg"
+  "type": Typ,
+  "exercise_id": kód | null,      // povinné u e1rm, sets_reps_weight, reps (silový cvik z číselníku); jinak vynech
+  "target": Cílová hodnota,       // podle typu, viz níže
+  "due": "YYYY-MM-DD" | null,     // termín, volitelný
+  "status": "active" | "achieved" | "dropped",   // volitelný: bez něj zůstane uložený stav (nový = active)
+  "achieved_at": "YYYY-MM-DD"?,   // jen ke "status": "achieved", jinak doplní dnešek
+  "note": string | null           // volitelná poznámka, max 500
+}
+
+Typ a cílová hodnota (target):
+  "e1rm"              { "kg": n }                                        // odhad 1RM (Epley, série do 12 op.)
+  "sets_reps_weight"  { "sets": n, "reps": n, "kg": n, "rpe_max": n? }   // např. 5×3×85 @RPE ≤ 8 v jednom tréninku
+  "reps"              { "reps": n, "kg": n? }                            // opakování v jedné sérii, volitelně s váhou ≥ kg
+  "body_weight"       { "kg": n, "direction": "up" | "down" }            // vyhlazený trend váhy, ne jedno vážení
+  "waist_cm"          { "max_cm": n }                                    // pas nepřekročí hodnotu (trend)
+  "workouts_count"    { "count": n, "since": "YYYY-MM-DD" }              // počet tréninků od data (do due)
+  "manual"            {}                                                 // splním a označím ručně
+```
+
+Jak appka počítá (`get_goals` vrací `current`, `current_label`, `progress` 0–1, `days_to_due`):
+- Silové cíle: `current` = nejlepší výkon za posledních 12 týdnů. Splněno, když to splní trénink **od založení cíle**. U `rpe_max` se počítají jen série se zapsaným RPE do limitu.
+- `body_weight` a `waist_cm`: vyhlazený trend od založení cíle. `waist_cm`: když jsem při založení nad limitem, je splněno, až se pod něj dostanu; jinak k termínu, pokud trend limit nepřekročil (`over_limit` = teď nad limitem).
+- `manual` nemá progres (`progress: null`).
+
+Příklad:
+```json
+{ "goals": [
+  { "code": "bench-5x3x85", "title": "Bench 5×3×85", "type": "sets_reps_weight", "exercise_id": "bench-press",
+    "target": { "sets": 5, "reps": 3, "kg": 85, "rpe_max": 8 }, "due": "2027-03-31" },
+  { "code": "shyby-7", "title": "7 shybů", "type": "reps", "exercise_id": "shyby", "target": { "reps": 7 } },
+  { "code": "treninky-q1", "title": "25 tréninků do konce března", "type": "workouts_count",
+    "target": { "count": 25, "since": "2027-01-01" }, "due": "2027-03-31" }
+] }
+```
