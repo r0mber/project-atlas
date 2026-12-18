@@ -12,8 +12,6 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|
-| Obvod pasu u měření těla (US10) | [#45](https://github.com/r0mber/project-atlas/pull/45) | `features/26-obvod-pasu.md` (v PR) | SQL test → náhled → SQL prod → merge, pak nové `instrukce.md` trenérovi |
-| Cíle s trenérem (US11) | [#46](https://github.com/r0mber/project-atlas/pull/46) | `features/26-cile.md` (v PR) | Až po #45: vyřešit konflikty s #45 (a přečíslovat spec na 27), pak SQL test → náhled → SQL prod → merge, nové `instrukce.md` + `atlas-format.md` trenérovi |
 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -97,3 +95,5 @@ Data přes Samsung Health → malá Android appka „Atlas Sync“ → Supabase.
 | Složení těla (US9) | #42 | [23](features/23-slozeni-tela.md) |
 | Levely partií | #43 | [24](features/24-levely-partii.md) |
 | Rychlost (Frankfurt, okamžité načítání) | #44 | [25](features/25-rychlost.md) |
+| Obvod pasu u měření těla (US10) | #45 | [26](features/26-obvod-pasu.md) |
+| Cíle s trenérem (US11) | #46 | [27](features/27-cile.md) |
