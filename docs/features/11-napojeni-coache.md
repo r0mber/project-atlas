@@ -9,13 +9,13 @@ Trenér (samostatný Claude projekt) si data čte a plány zapisuje sám přes v
 
 | Nástroj | Co dělá |
 |---|---|
-| `atlas_overview` | dnešní datum, posledních 5 tréninků, dny od posledního, tréninky za 7/28 dní, běžící trénink, fronta v pořadí, kdy naposled která partie, váha (trend), poslední složení těla, týdenní série po partiích za 4 týdny |
+| `atlas_overview` | dnešní datum, posledních 5 tréninků, dny od posledního, tréninky za 7/28 dní, běžící trénink, fronta v pořadí, kdy naposled která partie, váha (trend), poslední složení těla a obvod pasu, týdenní série po partiích za 4 týdny |
 | `list_workouts` | odcvičené tréninky, volitelně od–do |
 | `get_workout_protocol` | protokol `atlas.protocol/v1` (plán × skutečnost) jednoho tréninku, nebo všech v období (max 20), i s hodnocením coache |
 | `get_exercise_progress` | historie jednoho cviku (top série, max kg, e1RM, objem, série, rekordy), volitelně od–do |
 | `get_catalog` | číselník + kolikrát a kdy naposled se cvik dělal, nejlepší hodnota, poznámka coache |
 | `get_body_weight` | váha z check-inů i ranních měření v jednom trendu, volitelně od–do |
-| `get_body_composition` | celá historie složení těla (svaly, tuk % a kg, voda, BMI, BMR) + změna svalů a tuku za 4 a 12 týdnů, volitelně od–do |
+| `get_body_composition` | celá historie složení těla (obvod pasu, svaly, tuk % a kg, voda, BMI, BMR) + změna svalů, tuku a pasu za 4 a 12 týdnů, volitelně od–do |
 | `get_weekly_volume` | série po partiích a počet tréninků po týdnech, až 26 týdnů |
 | `get_queue` | fronta s celým plánem každého tréninku |
 | `queue_workouts` | přidá plán `atlas.plan/v1` do fronty (append), nebo nahradí frontu (replace) |

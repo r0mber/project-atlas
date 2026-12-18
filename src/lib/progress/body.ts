@@ -45,7 +45,10 @@ export function trendChange(points: SmoothedPoint[], days: number): number | nul
 export type BodyMeasurement = {
   day: string;
   measuredAt: string;
-  kg: number;
+  /** Null when only other values were entered that day (e.g. waist alone). */
+  kg: number | null;
+  /** Waist circumference in cm, null when not measured that day. */
+  waistCm: number | null;
   muscleKg: number | null;
   fatPct: number | null;
   fatKg: number | null;
@@ -54,11 +57,14 @@ export type BodyMeasurement = {
   bmrKcal: number | null;
 };
 
-export type CompositionKey = "muscleKg" | "fatPct" | "fatKg" | "waterKg" | "bmi" | "bmrKcal";
+export type CompositionKey = "muscleKg" | "fatPct" | "fatKg" | "waterKg" | "bmi" | "bmrKcal" | "waistCm";
 
 /** Days with a value for `key`, oldest first. */
 export function compositionSeries(list: BodyMeasurement[], key: CompositionKey): WeightPoint[] {
-  return list.flatMap((m) => (m[key] === null ? [] : [{ day: m.day, kg: m[key] }]));
+  return list.flatMap((m) => {
+    const v = m[key];
+    return v === null ? [] : [{ day: m.day, kg: v }];
+  });
 }
 
 /** Change between the last value and the latest one at least `days` older (null when there is none). */

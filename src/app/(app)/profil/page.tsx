@@ -9,6 +9,7 @@ import { LevelRing, XpBar, fmtXp } from "@/components/game/level-ring";
 import { BodyWeight } from "@/components/progress/body-weight";
 import { getGame } from "@/lib/data/game";
 import { BodyComposition } from "@/components/progress/body-composition";
+import { Waist } from "@/components/progress/waist";
 import { MeasurementEntry } from "./_components/measurement-entry";
 import { getBodyMeasurements, getBodyWeights } from "@/lib/data/progress";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
@@ -35,6 +36,7 @@ export default async function ProfilePage() {
         change30={trendChange(smoothed, 30)}
         entry={<MeasurementEntry lastKg={smoothed.at(-1)?.kg ?? null} today={todayKey()} />}
       />
+      <Waist measurements={measurements.ok ? measurements.value : []} weights={smoothed} />
       <BodyComposition measurements={measurements.ok ? measurements.value : []} />
     </>
   );

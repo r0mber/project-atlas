@@ -289,6 +289,7 @@ export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: 
       return { ok: false, error: `Chyba databáze: ${error.message}` };
     }
     for (const r of data ?? []) {
+      if (r.kg === null) continue; // waist or composition alone that day
       const kg = Number(r.kg);
       if (Number.isFinite(kg) && kg > 0) out.push({ startedAt: r.measured_at, kg });
     }
@@ -298,22 +299,27 @@ export async function getBodyWeights(): Promise<Result<{ startedAt: string; kg: 
   return { ok: true, value: out };
 }
 
-/** Columns added by migration 20261226000000_body_composition.sql. */
-const COMPOSITION_COLUMNS = "day, measured_at, kg, muscle_kg, fat_pct, fat_kg, water_kg, bmi, bmr_kcal";
+/** Columns added by migrations 20261226000000_body_composition.sql and 20261227000000_waist.sql (fallbacks without them). */
+const MEASUREMENT_COLUMNS = [
+  "day, measured_at, kg, waist_cm, muscle_kg, fat_pct, fat_kg, water_kg, bmi, bmr_kcal",
+  "day, measured_at, kg, muscle_kg, fat_pct, fat_kg, water_kg, bmi, bmr_kcal",
+  "day, measured_at, kg",
+];
 /** Undefined column (composition migration not run yet). */
 const MISSING_COLUMN = new Set(["42703", "PGRST204"]);
 
 const numOrNull = (v: unknown) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
- * Morning measurements entered in Profil (table body_weights), oldest first, with the optional body composition
- * from the watch. Before the composition migration runs, only day and kg are filled.
+ * Morning measurements entered in Profil (table body_weights), oldest first, with the optional waist and body
+ * composition from the watch. Before their migrations run, those values are null.
  */
 export async function getBodyMeasurements(): Promise<Result<BodyMeasurement[]>> {
   const { supabase } = await db();
   const out: BodyMeasurement[] = [];
-  let columns = COMPOSITION_COLUMNS;
+  let variant = 0;
   for (let from = 0; ; from += PAGE) {
+    const columns = MEASUREMENT_COLUMNS[variant];
     const { data, error } = await supabase
       .from("body_weights")
       .select(columns)
@@ -321,8 +327,8 @@ export async function getBodyMeasurements(): Promise<Result<BodyMeasurement[]>> 
       .range(from, from + PAGE - 1);
     if (error) {
       if (error.code && MISSING_TABLE.has(error.code)) break;
-      if (error.code && MISSING_COLUMN.has(error.code) && columns !== "day, measured_at, kg") {
-        columns = "day, measured_at, kg";
+      if (error.code && MISSING_COLUMN.has(error.code) && variant < MEASUREMENT_COLUMNS.length - 1) {
+        variant++;
         from -= PAGE;
         continue;
       }
@@ -332,7 +338,8 @@ export async function getBodyMeasurements(): Promise<Result<BodyMeasurement[]>> 
       out.push({
         day: String(r.day),
         measuredAt: String(r.measured_at),
-        kg: Number(r.kg),
+        kg: numOrNull(r.kg),
+        waistCm: numOrNull(r.waist_cm),
         muscleKg: numOrNull(r.muscle_kg),
         fatPct: numOrNull(r.fat_pct),
         fatKg: numOrNull(r.fat_kg),
