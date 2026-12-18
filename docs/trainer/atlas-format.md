@@ -130,6 +130,7 @@ NovýCvik = {
   ],
   "rest_summary"?: { "between_sets_avg_s": integer | null, "between_exercises_avg_s": integer | null, "total_min": integer },
   "session_rpe": 1–10 | null,
+  "session_load"?: integer | null,
   "notes": string?,
   "game"?: { "xp": integer, "level": integer, "title": string, "total_xp": integer, "streak_weeks": integer,
              "badges": [ { "code": string, "name": string } ],
@@ -159,6 +160,7 @@ VýsledekVýzvy = { "id", "title", "xp", "result": "completed" | "failed" | "not
 - Jak se pauza měří: od dokončení série do dokončení další. U výdrží a kardia appka odečte jejich délku. U sérií na opakování je v pauze i provedení další série (obvykle 20–60 s), takže skutečný odpočinek je o něco kratší.
 - `rest_planned_s` je pauza, kterou určil plán (ze série, jinak z cviku, jinak 90 s), pro srovnání.
 - `challenge` u cviku: jak dopadla tvoje výzva. `completed` splněno, `failed` nesplněno, `not_reached` cvik jsem vynechal nebo jsem k výzvě nedošel, `void` cvik jsem nahradil (výzva neplatí). `revealed_at` = kdy se mi ukázala.
+- `session_rpe`: jak těžký byl trénink jako celek (1–10), zadávám na konci nebo později (ideálně 15–30 min po tréninku). `session_load` = `session_rpe` × `duration_min` (tréninková zátěž v AU), `null` když RPE chybí. Týdenní součty, chronickou zátěž a ACWR vrací `get_training_load`. Atlas nic nedoporučuje, jen počítá.
 - `game`: kolik XP jsem za trénink dostal, úroveň a týdenní série po něm a odznaky, které jsem tím získal. Jen pro informaci: **plán podle toho neupravuj.**
 - `game.muscle_groups`: partie procvičené v tréninku. `xp` = kolik XP partie dostala (10 za pracovní sérii), `level` a `title` = úroveň a titul partie po tréninku, `level_up: true` = partie tímhle tréninkem postoupila. Úrovně všech partií vidíš i v `atlas_overview` (`muscle_group_levels`). Taky jen pro informaci, **trénink podle toho neměň.**
 - `rest_summary`: průměrná pauza mezi sériemi (i mezi cviky jedné supersérie), průměrná pauza mezi cviky a součet všech pauz v minutách.

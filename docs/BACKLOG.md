@@ -14,6 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
+| US45 | Tréninková zátěž (session RPE × minuty, ACWR) | [#60](https://github.com/r0mber/project-atlas/pull/60) | [33](features/33-treninkova-zatez.md) | Bez SQL. Po merge nahrát trenérovi nové `instrukce.md` + `atlas-format.md`. Později TRIMP z tepu (s hodinkami) |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -40,7 +41,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 
 | ID | Položka | Poznámka |
 |---|---|---|
-| US45 | Tréninková zátěž a čerstvost | RPE × minuty, forma vs. únava v čase |
 | US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
 | US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
 | US50 | Widget na plochu (Android) | Další trénink, série, level |

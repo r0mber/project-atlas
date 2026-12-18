@@ -68,6 +68,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historie
                     <span className="truncate font-semibold">{s.title}</span>
                     <span className="text-xs text-muted-foreground">
                       {dateLabel(s.startedAt)}, {timeLabel(s.startedAt)} · {minutes} min
+                      {s.sessionRpe !== null ? ` · ${Math.round(s.sessionRpe * minutes)} AU` : " · bez RPE"}
                     </span>
                   </div>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

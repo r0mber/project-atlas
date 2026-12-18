@@ -3,13 +3,12 @@
 import { useState, useTransition } from "react";
 import { Flag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { exerciseStatus, isFinished, setsOf } from "@/lib/workout/logic";
 import type { SessionExercise, SessionSet } from "@/lib/workout/types";
 import { abandonWorkout, finishWorkout } from "../actions";
-import { fmtClock, fmtNum } from "./format";
+import { fmtClock } from "./format";
 import { Sheet } from "./sheet";
-import { LabelWithInfo, ScaleList } from "@/components/info-hint";
+import { SessionRpePicker } from "@/components/session-rpe-picker";
 
 export function exerciseProgress(ex: SessionExercise, sets: SessionSet[]) {
   if (ex.skipped) return "vynecháno";
@@ -96,41 +95,7 @@ export function FinishSheet({
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <LabelWithInfo
-          label="Jak těžké to celé bylo? (RPE 1–10)"
-          title="Co znamená RPE celého tréninku?"
-          className="text-sm font-semibold"
-        >
-          <p>Jedno číslo za celý trénink: jak moc tě to dnes celkově dalo.</p>
-          <ScaleList
-            rows={[
-              ["1–2", "velmi lehké, skoro rozcvička"],
-              ["3–4", "lehké, šlo to samo"],
-              ["5–6", "střední, poctivá práce"],
-              ["7–8", "těžké, musel jsem se snažit"],
-              ["9", "velmi těžké, skoro na doraz"],
-              ["10", "maximum, víc by nešlo"],
-            ]}
-          />
-        </LabelWithInfo>
-        <div className="grid grid-cols-5 gap-1.5">
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setRpe(rpe === value ? null : value)}
-              aria-pressed={rpe === value}
-              className={cn(
-                "h-11 rounded-xl text-sm font-semibold transition-colors",
-                rpe === value ? "bg-brand-gradient text-primary-foreground" : "bg-secondary text-muted-foreground",
-              )}
-            >
-              {fmtNum(value)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SessionRpePicker value={rpe} onChange={setRpe} />
 
       <label className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Poznámka pro trenéra (nepovinné)</span>
