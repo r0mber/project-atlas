@@ -4,6 +4,7 @@ import { ChevronRight, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { BodyComposition } from "@/components/progress/body-composition";
 import { BodyWeight } from "@/components/progress/body-weight";
+import { Waist } from "@/components/progress/waist";
 import { VolumeStats } from "@/components/progress/volume-stats";
 import { WeeklySets } from "@/components/progress/weekly-sets";
 import { getCatalog } from "@/lib/data/exercises";
@@ -112,6 +113,7 @@ function Stats({
       <VolumeStats data={stats} focus={focus} href={href} />
       {weekly ? <WeeklySets data={weekly} /> : null}
       <BodyWeight points={smoothed} change30={trendChange(smoothed, 30)} />
+      <Waist measurements={measurements} weights={smoothed} />
       <BodyComposition measurements={measurements} />
     </div>
   );
