@@ -25,7 +25,7 @@ Trénink se nikdy nepřizpůsobuje hře. Trenér plánuje jen podle dat a dohodn
   - Technika: čisté pracovní série za 10 tréninků.
 
   První 3 týdny se ukazuje „sbírám data“.
-- **Partie**: úroveň = floor(√(série/10)), nikdy neklesá. „Zanedbaná“ = víc než 10 dní bez tréninku nebo pod 30 % obvyklého objemu. Celé tělo se dělí mezi nohy, záda a střed těla. Partie jde v Nastavení vyřadit ze hry.
+- **Partie**: úroveň = floor(√(série/10)), nikdy neklesá; vlastní XP, lišta a tituly viz spec 24. „Zanedbaná“ = víc než 10 dní bez tréninku nebo pod 30 % obvyklého objemu. Celé tělo se dělí mezi nohy, záda a střed těla. Partie jde v Nastavení vyřadit ze hry.
 - **Odznaky**: katalog `atlas.badges/v1` od trenéra (první katalog 27 odznaků je v migraci). Pravidla jsou pevné typy (viz `docs/trainer/atlas-format.md`). Vyhodnocují se nad celou historií. Tajné odznaky (`hidden`) se ukazují jako „???“, dokud nejsou získané.
 - **Výzvy od trenéra**: volitelné pole `challenge` u cviku v plánu (nejvýš 2 na trénink). V režimu tréninku se ukáže karta „Výzva od trenéra“ na začátku cviku (`reveal: "start"`) nebo po n-té pracovní sérii (`{"after_set": n}`). Kartu jde znovu otevřít čipem u cviku. Splnění appka pozná sama z dat (u typu `manual` tlačítky Splnil/Nesplnil) a ukáže krátké oznámení. Nahrazený cvik = výzva zrušena, vynechaný = nedosaženo.
 

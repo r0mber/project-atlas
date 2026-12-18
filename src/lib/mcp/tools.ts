@@ -187,14 +187,15 @@ export function registerCoachTools(server: McpServer) {
       description:
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
-        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat) and work sets per muscle group for the last 4 weeks.",
+        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat), work sets per muscle group for the last 4 weeks " +
+        "and the game levels of the muscle groups (informative only, never a reason to change the plan).",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
     () =>
       run(async () => {
         const today = todayKey();
-        const [finished, queue, active, sets, catalog, weight, composition] = await Promise.all([
+        const [finished, queue, active, sets, catalog, weight, composition, game] = await Promise.all([
           getFinishedSessions(500),
           getQueue(),
           getActiveSession(),
@@ -202,6 +203,7 @@ export function registerCoachTools(server: McpServer) {
           getCatalog(),
           bodyWeight(),
           bodyComposition(),
+          gameOrNull(),
         ]);
         const workouts = unwrap(finished);
         const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
@@ -233,6 +235,23 @@ export function registerCoachTools(server: McpServer) {
             weeks: weekly.weeks,
             groups: weekly.groups.map((g) => ({ group: g.group, label: g.label, sets: g.counts })),
           },
+          muscle_group_levels: game?.settings.enabled
+            ? {
+                note:
+                  "Game only, for information: level grows with all-time work sets (10 = 1, 40 = 2, 90 = 3, 250 = 5), " +
+                  "never decreases; xp = work sets x 10. Do not adapt training to it.",
+                groups: game.groups
+                  .filter((g) => !g.hidden)
+                  .map((g) => ({
+                    group: g.group,
+                    label: g.label,
+                    level: g.level,
+                    title: g.progress.title,
+                    xp: g.progress.xp,
+                    xp_to_next_level: g.progress.levelSize - g.progress.intoLevel,
+                  })),
+              }
+            : null,
         });
       }),
   );

@@ -147,7 +147,10 @@ Vznikne po tréninku, export je na obrazovce Souhrn (`/historie/[id]`, viz `docs
   "notes": "Celkově dobré, na konci únava.",
   "game": {                              // volitelné, když je hra zapnutá (spec 19)
     "xp": 148, "level": 2, "title": "Začátečník", "total_xp": 420, "streak_weeks": 1,
-    "badges": [{ "code": "prvni-krok", "name": "První krok" }]
+    "badges": [{ "code": "prvni-krok", "name": "První krok" }],
+    "muscle_groups": [                   // partie tréninku (spec 24): XP partie = série × 10
+      { "group": "back", "label": "Záda", "xp": 80, "level": 2, "title": "Tovaryš", "level_up": true }
+    ]
   }
 }
 ```

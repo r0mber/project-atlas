@@ -3,6 +3,7 @@ import { ChevronRight, Flame } from "lucide-react";
 import { BadgeMedal } from "@/components/game/badge-icon";
 import { LevelRing, XpBar, fmtXp } from "@/components/game/level-ring";
 import { XpCard } from "@/components/game/xp-card";
+import { GroupGainsCard } from "@/components/game/group-levels";
 import type { GameState, SessionGame } from "@/lib/game/engine";
 
 const weeks = (n: number) => (n === 1 ? "týden" : n >= 2 && n <= 4 ? "týdny" : "týdnů");
@@ -18,6 +19,8 @@ export function SessionGamePage({ state, game, latest }: { state: GameState; gam
   return (
     <div className="flex flex-col gap-5">
       <XpCard game={game} latest={latest} />
+
+      <GroupGainsCard gains={game.groups} />
 
       <Link href="/profil" className="relative flex items-center gap-4 overflow-hidden rounded-3xl bg-card p-5">
         <LevelRing level={level} size={64} />
