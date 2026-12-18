@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Plus, SkipForward } from "lucide-react";
+import { BellRing, Plus, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { saveVoiceSettings, speak, useVoiceSettings } from "@/lib/voice";
 import { fmtClock } from "./format";
 
 export type Rest = { startedAt: number; endsAt: number; label: string };
@@ -79,18 +80,23 @@ export function beep() {
 }
 
 /**
- * Rest countdown fixed at the bottom. Vibrates and beeps at zero,
- * then shows "Jdeme na to" and lets you dismiss it.
+ * Rest countdown fixed at the bottom. Reads out what comes next a few seconds
+ * before the end (voice cue, can be muted here or in Settings), vibrates and
+ * beeps at zero, then shows "Jdeme na to" and lets you dismiss it.
  */
 export function RestTimer({
   rest,
+  cue,
   onAdd,
   onSkip,
 }: {
   rest: Rest;
+  /** Builds the spoken text for a given lead time; null = nothing to announce. */
+  cue: ((leadS: number) => string) | null;
   onAdd: (seconds: number) => void;
   onSkip: () => void;
 }) {
+  const voice = useVoiceSettings();
   const now = useNow(true, 250);
   const left = Math.ceil((rest.endsAt - now) / 1000);
   const total = Math.max(1, (rest.endsAt - rest.startedAt) / 1000);
@@ -105,6 +111,16 @@ export function RestTimer({
     navigator.vibrate?.([300, 150, 300, 150, 300]);
     beep();
   }, [done, rest.endsAt]);
+
+  // Voice cue once per rest end, when the countdown reaches the lead time.
+  // Skipped for rests too short to be worth it and right after a reload near the end.
+  const spoken = useRef<number | null>(null);
+  const shouldSpeak = voice.on && !!cue && left <= voice.leadS && left > 1 && total >= voice.leadS + 5;
+  useEffect(() => {
+    if (!shouldSpeak || !cue || spoken.current === rest.endsAt) return;
+    spoken.current = rest.endsAt;
+    speak(cue(voice.leadS));
+  }, [shouldSpeak, cue, rest.endsAt, voice.leadS]);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
@@ -135,6 +151,16 @@ export function RestTimer({
             </Button>
           ) : (
             <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-12 rounded-2xl text-muted-foreground"
+                onClick={() => saveVoiceSettings({ on: !voice.on })}
+                aria-label={voice.on ? "Vypnout hlasové hlášení" : "Zapnout hlasové hlášení"}
+                aria-pressed={voice.on}
+              >
+                {voice.on ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+              </Button>
               <Button variant="secondary" className="h-12 rounded-2xl px-3.5 text-base" onClick={() => onAdd(30)}>
                 <Plus aria-hidden="true" />
                 30 s

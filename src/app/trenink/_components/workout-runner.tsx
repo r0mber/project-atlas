@@ -51,6 +51,8 @@ import { CardioForm } from "./cardio-form";
 import { fmtClock, KIND_LABEL, loggedLabel, plannedLabel } from "./format";
 import { LastTimeCard } from "./last-time";
 import { primeAudio, RestTimer, useNow, useWakeLock, type Rest } from "./rest-timer";
+import { primeVoice } from "@/lib/voice";
+import { restCueText } from "@/lib/workout/voice-cue";
 import { SetEditor, type EditorValues } from "./set-editor";
 import { displayName, exerciseProgress, FinishSheet } from "./sheets";
 import { OverviewScreen } from "./overview-screen";
@@ -246,6 +248,7 @@ export function WorkoutRunner({
 
   function confirmSet(values: EditorValues) {
     primeAudio();
+    primeVoice();
     const plannedIndex = extraSet ? null : nextIndex;
     const planned = plannedSet(current, plannedIndex);
     const lastOwn = doneSetsOf(sets, current.id).at(-1);
@@ -813,6 +816,11 @@ export function WorkoutRunner({
       {rest ? (
         <RestTimer
           rest={rest}
+          cue={
+            current && !current.skipped
+              ? (leadS) => restCueText(leadS, current, sets, extraSet ? null : nextIndex, displayName(current))
+              : null
+          }
           onAdd={(s) => setRest((r) => (r ? { ...r, endsAt: Math.max(r.endsAt, Date.now()) + s * 1000 } : r))}
           onSkip={() => setRest(null)}
         />

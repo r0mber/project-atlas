@@ -14,6 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
+| US41 | Hlasové hlášení v pauze | [#PR](https://github.com/r0mber/project-atlas/pulls) | [28](features/28-hlasove-hlaseni.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -32,7 +33,6 @@ Data přes Samsung Health → malá Android appka „Atlas Sync“ → Supabase.
 
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
-| US41 | Hlasové hlášení v pauze | „10 s, další: dřep 80 kg × 8“. Doporučeno jako první | ne |
 | US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
 | US43 | Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
 | US44 | Úroveň síly vůči váze | Poměr k tělesné váze u hlavních cviků, Začátečník…Elita | ne |
