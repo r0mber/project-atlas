@@ -115,6 +115,19 @@ export const protocolSchema = z
         body_weight_kg: z.number().min(20).max(300).optional(),
       })
       .strict(),
+    /**
+     * Readiness 0–100 with its source (today "checkin", later "watch"). Sources are never mixed:
+     * baseline = my average from the same source before this workout. Informative only.
+     */
+    readiness: z
+      .object({
+        score: z.number().int().min(0).max(100),
+        source: z.enum(["checkin", "watch"]),
+        baseline: z.number().int().min(0).max(100).nullable(),
+        diff_vs_baseline: z.number().int().min(-100).max(100).nullable(),
+      })
+      .strict()
+      .optional(),
     exercises: z.array(z.discriminatedUnion("type", [loggedStrengthSchema, loggedCardioSchema])),
     rest_summary: z
       .object({

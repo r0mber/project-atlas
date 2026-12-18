@@ -21,6 +21,7 @@ export function buildProtocol(
   daysSinceLast: number | null,
   records?: Map<string, RecordKind[]>,
   game?: Protocol["game"],
+  readiness?: Protocol["readiness"],
 ): Protocol {
   const finishedAt = session.finishedAt ?? new Date().toISOString();
   const durationMin = Math.max(0, Math.round((Date.parse(finishedAt) - Date.parse(session.startedAt)) / 60000));
@@ -43,6 +44,7 @@ export function buildProtocol(
       note: optional(session.checkin.note),
       body_weight_kg: session.checkin.body_weight_kg,
     },
+    readiness,
     exercises: session.exercises.map((ex) => {
       const status = exerciseStatus(ex, session.sets);
       const common = {

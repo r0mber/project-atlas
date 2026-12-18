@@ -1,4 +1,4 @@
-# 32 – Tréninková zátěž (US45)
+# 33 – Tréninková zátěž (US45)
 
 ## Proč
 Roman trénuje nepravidelně (někdy 3 dny po sobě, někdy pauza). Trenér chce mít podklad, kdy přidat, kdy ubrat a kdy zařadit deload. Atlas **nic nedoporučuje**, jen počítá a posílá čísla. Metoda session RPE (Foster), hlavní metrika; TRIMP z tepu přijde až s hodinkami.

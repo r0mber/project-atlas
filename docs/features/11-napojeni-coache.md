@@ -17,7 +17,7 @@ Trenér (samostatný Claude projekt) si data čte a plány zapisuje sám přes v
 | `get_body_weight` | váha z check-inů i ranních měření v jednom trendu, volitelně od–do |
 | `get_body_composition` | celá historie složení těla (obvod pasu, svaly, tuk % a kg, voda, BMI, BMR) + změna svalů, tuku a pasu za 4 a 12 týdnů, volitelně od–do |
 | `get_weekly_volume` | série po partiích a počet tréninků po týdnech, až 26 týdnů |
-| `get_training_load` | tréninková zátěž (session RPE × minuty) po trénincích a týdnech, ACWR, monotonie, strain, viz [32](32-treninkova-zatez.md) |
+| `get_training_load` | tréninková zátěž (session RPE × minuty) po trénincích a týdnech, ACWR, monotonie, strain, viz [33](33-treninkova-zatez.md) |
 | `get_queue` | fronta s celým plánem každého tréninku |
 | `queue_workouts` | přidá plán `atlas.plan/v1` do fronty (append), nebo nahradí frontu (replace) |
 | `update_queued_workout` | přepíše jeden trénink ve frontě |
