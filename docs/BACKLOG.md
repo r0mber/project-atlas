@@ -14,6 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
+| US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | [#53](https://github.com/r0mber/project-atlas/pull/53) | [29](features/29-uroven-sily.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -36,7 +37,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 |---|---|---|---|
 | US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
 | US43 | Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
-| US44 | Úroveň síly vůči váze | Poměr k tělesné váze u hlavních cviků, Začátečník…Elita | ne |
 
 ## ❓ K rozhodnutí
 
