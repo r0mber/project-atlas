@@ -4,7 +4,7 @@
 Roman trénuje nepravidelně (někdy 3 dny po sobě, někdy pauza). Trenér chce mít podklad, kdy přidat, kdy ubrat a kdy zařadit deload. Atlas **nic nedoporučuje**, jen počítá a posílá čísla. Metoda session RPE (Foster), hlavní metrika; TRIMP z tepu přijde až s hodinkami.
 
 ## Zadání
-- Obrazovka **Dokončit trénink**: výběr RPE celého tréninku 1–10 s nápovědou „Jak těžký byl trénink jako celek? Ideálně zadej 10–30 min po konci.“ (sdílená komponenta `src/components/session-rpe-picker.tsx`).
+- Obrazovka **Dokončit trénink**: výběr RPE celého tréninku 1–10 s nápovědou „Jak těžký byl trénink jako celek? Ideálně zadej 15–30 min po konci.“ (sdílená komponenta `src/components/session-rpe-picker.tsx`).
 - **Historie › trénink**: tlačítko „Doplnit RPE“ / „Upravit RPE“ vedle „Upravit čas“ (akce `updateSessionRpe`). Jde i smazat (znovu klepnout na vybrané číslo a uložit).
 - Ukládá se do existujícího `workout_sessions.session_rpe` → **žádná migrace**.
 - Délka = `duration_min` (od začátku do konce tréninku, zaokrouhleno na minuty).

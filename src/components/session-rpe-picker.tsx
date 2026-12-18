@@ -8,28 +8,33 @@ export function SessionRpePicker({ value, onChange }: { value: number | null; on
   return (
     <div className="flex flex-col gap-2">
       <LabelWithInfo
-        label="RPE celého tréninku (1–10)"
-        title="Co znamená RPE celého tréninku?"
+        label="Jak náročný byl celý trénink?"
+        title="Jak hodnotit celý trénink?"
         className="text-sm font-semibold"
       >
         <p>
-          Jedno číslo za celý trénink: jak moc tě to dnes celkově dalo. Nejpřesnější je 10–30 minut po konci, až
-          opadne adrenalin z poslední série. Klidně ho doplň později v historii.
+          Ohodnoť trénink jako celek, ne průměr sérií. Zadej ho zhruba 15–30 minut po tréninku a zeptej se sám sebe:
+          „Jak těžké to celé bylo?“
         </p>
         <ScaleList
           rows={[
-            ["1–2", "velmi lehké, skoro rozcvička"],
-            ["3–4", "lehké, šlo to samo"],
-            ["5–6", "střední, poctivá práce"],
-            ["7–8", "těžké, musel jsem se snažit"],
+            ["1–2", "skoro nic, rozcvička"],
+            ["3–4", "lehké, klidně bych šel znovu"],
+            ["5–6", "pořádná práce, ale v pohodě"],
+            ["7–8", "těžké, cítím se unavený"],
             ["9", "velmi těžké, skoro na doraz"],
-            ["10", "maximum, víc by nešlo"],
+            ["10", "maximum, víc to nešlo"],
           ]}
         />
-        <p>Z RPE a délky tréninku Atlas spočítá tréninkovou zátěž (RPE × minuty) pro trenéra.</p>
+        <p>
+          Započítej všechno: těžké série, krátké pauzy, délku tréninku i to, jak ses cítil (spánek, stres). Těžký bench
+          s jednou sérií na RPE 9,5 tak může skončit na 7, kdežto dlouhý objemový trénink se samými sériemi na RPE 8
+          klidně na 8. Neřeš desetinky, stačí celé číslo a zadávej ho poctivě a pokaždé stejně.
+        </p>
+        <p>Z hodnocení a délky tréninku Atlas spočítá tréninkovou zátěž (RPE × minuty).</p>
       </LabelWithInfo>
       <p className="-mt-1 text-xs text-muted-foreground">
-        Jak těžký byl trénink jako celek? Ideálně zadej 10–30 min po konci.
+        Ohodnoť trénink jako celek, ne průměr sérií. Ideálně 15–30 min po konci, klidně později v historii.
       </p>
       <div className="grid grid-cols-5 gap-1.5" data-no-swipe>
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
