@@ -111,5 +111,13 @@ Dva Supabase projekty: **produkční** (appka na hlavní adrese) a **testovací*
 - Appka jde nainstalovat, statické soubory se cachují, bez sítě se ukáže `offline.html`.
 - Plný offline režim Roman nechce (v posilovně je signál), viz `docs/BACKLOG.md` → Ne.
 
+## Galaxy Watch (plán, zatím nezačato)
+Data z hodinek jdou přes telefon, protože Samsung nemá cloudové API a PWA k nim nevidí.
+- **Atlas Sync** (Android, Kotlin, telefon) čte Samsung Health přes Samsung Health Data SDK a posílá novinky na `/api/sync`.
+- **Atlas Watch** (Wear OS, hodinky) ukazuje trénink, měří tep (Health Services) a posílá ho na `/api/sync`.
+- `/api/sync` je mimo proxy jako `/api/mcp`, chrání ho token `ATLAS_SYNC_TOKEN`, do DB jde secret klíčem.
+- Kód bude ve složce `android/`. Samsung SDK do veřejného repa nesmí, build si ho stáhne z privátního bucketu.
+- Podrobnosti: `docs/galaxy-watch/PLAN.md`, analýza `ANALYZA.md`, ruční kroky `POSTUP.md`.
+
 ## Pozdější varianta B
 Hetzner VPS + Coolify + PocketBase, pokud by free tier přestal stačit.

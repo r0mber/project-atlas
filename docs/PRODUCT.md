@@ -17,7 +17,7 @@
 ## Další verze
 - **v2 (hotovo):** grafy (max kg, objem, odhad 1RM), osobní rekordy, statistiky, gamifikace, cíle, ranní měření. Offline režim zamítnutý.
 - **v3 (hotovo):** trenér napojený přímo na databázi přes MCP konektor Atlasu (`/api/mcp`), bez kopírování.
-- **v4 (plán):** Galaxy Watch 5 Pro přes Samsung Health a malou Android appku „Atlas Sync“ (spánek, kroky, složení těla, tep v tréninku, později GPS). Postup v `docs/galaxy-watch/`.
+- **v4 (plán):** Galaxy Watch 5 Pro: Android appka „Atlas Sync“ čte Samsung Health (Samsung Health Data SDK) a posílá do Atlasu spánek, aktivitu a složení těla, appka „Atlas Watch“ na hodinkách ukazuje trénink a měří tep, později GPS. PWA k datům hodinek přístup nemá. Podrobnosti v `docs/galaxy-watch/`.
 - **Redesign** celé appky (US62).
 
 ## Stav
