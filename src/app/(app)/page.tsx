@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
 import { getGame } from "@/lib/data/game";
 import { GameStrip, NeglectedLine } from "@/components/game/game-strip";
-import { GoalCard } from "@/components/goals/goal-card";
+import { goalHref } from "@/components/goals/goal-card";
+import { daysLeftLabel } from "@/lib/goals/evaluate";
 import { getGoals, sortGoals, type GoalWithProgress } from "@/lib/data/goals";
 
 function todayLabel() {
@@ -108,7 +109,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         )}
 
         {goals.ok ? (
-          <Goals goals={sortGoals(goals.value.filter((g) => g.status === "active"))} today={today} />
+          <Goals goals={sortGoals(goals.value.filter((g) => g.status === "active"))} />
         ) : (
           <p className="rounded-2xl border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive">{goals.error}</p>
         )}
@@ -144,8 +145,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   );
 }
 
-/** Active goals with progress; a quiet link to add one when there are none. */
-function Goals({ goals, today }: { goals: GoalWithProgress[]; today: string }) {
+/** How many goals Home shows; the rest live on /cile (own tab). */
+const HOME_GOALS = 3;
+
+/** Short summary of active goals (nearest deadlines first); a quiet link to add one when there are none. */
+function Goals({ goals }: { goals: GoalWithProgress[] }) {
   if (!goals.length) {
     return (
       <Link href="/cile" className="flex min-h-12 items-center gap-2.5 rounded-[20px] bg-card px-4 py-3 text-sm">
@@ -155,23 +159,53 @@ function Goals({ goals, today }: { goals: GoalWithProgress[]; today: string }) {
       </Link>
     );
   }
+  const shown = goals.slice(0, HOME_GOALS);
   return (
     <section className="flex flex-col gap-2.5" aria-label="Cíle">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-[17px] font-bold">Cíle</h2>
+        <h2 className="font-heading text-[17px] font-bold">
+          Nejbližší cíle
+        </h2>
         <Link href="/cile" className="-my-2 flex h-11 items-center gap-0.5 text-sm font-semibold text-primary">
-          Vše
+          {goals.length > shown.length ? `Všechny (${goals.length})` : "Vše"}
           <ChevronRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
-      <ul className="grid gap-2.5 md:grid-cols-2">
-        {goals.map((g) => (
+      <ul className="flex flex-col divide-y divide-border rounded-[20px] bg-card">
+        {shown.map((g) => (
           <li key={g.code}>
-            <GoalCard goal={g} today={today} />
+            <GoalRow goal={g} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** One line per goal on Home: title, value / target, thin progress bar, days left. */
+function GoalRow({ goal }: { goal: GoalWithProgress }) {
+  const p = goal.progress;
+  const pct = Math.round((p.fraction ?? 0) * 100);
+  const days = daysLeftLabel(p.daysLeft);
+  return (
+    <Link href={goalHref(goal)} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-2.5">
+      <span className="flex items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{goal.title}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {p.fraction !== null ? `${pct} %` : null}
+          {p.fraction !== null && days ? " · " : null}
+          {days}
+        </span>
+      </span>
+      {p.fraction !== null ? (
+        <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <span
+            className={cn("block h-full rounded-full", p.over ? "bg-destructive" : "bg-brand-gradient")}
+            style={{ width: `${Math.max(pct > 0 ? 4 : 0, pct)}%` }}
+          />
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

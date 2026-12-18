@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, Settings, TrendingUp, Trophy } from "lucide-react";
+import { CalendarDays, House, Settings, Target, TrendingUp, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AtlasWordmark } from "@/components/atlas-logo";
 
@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/", label: "Domů", icon: House },
   { href: "/historie", label: "Historie", icon: CalendarDays },
   { href: "/progres", label: "Progres", icon: TrendingUp },
+  { href: "/cile", label: "Cíle", icon: Target },
   { href: "/profil", label: "Profil", icon: Trophy },
   { href: "/nastaveni", label: "Nastavení", icon: Settings },
 ] as const;
@@ -25,7 +26,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Hlavní navigace"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {ITEMS.map(({ href, label, icon: Icon }) => (
         <Link
@@ -33,7 +34,7 @@ export function BottomNav() {
           href={href}
           aria-current={isActive(href) ? "page" : undefined}
           className={cn(
-            "flex h-[72px] flex-col items-center justify-center gap-1 text-[11px]",
+            "flex h-[72px] min-w-0 flex-col items-center justify-center gap-1 text-[10.5px]",
             isActive(href) ? "text-primary" : "text-muted-foreground",
           )}
         >

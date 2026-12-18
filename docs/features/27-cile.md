@@ -19,7 +19,8 @@ Roman chce mít cíle domluvené s trenérem přímo v appce a vidět, jak dalek
 - U cílů `e1rm`, `sets_reps_weight` a `reps` je `exercise_id` (kód z číselníku, jen silový cvik) povinné.
 
 ## Obrazovky
-- **Domů:** sekce „Cíle“ s aktivními cíli: název, aktuální / cílová hodnota, progress bar, dny do termínu. Karta cviku vede do detailu cviku, ostatní do Cílů. Bez cílů jen nenápadný odkaz „Cíle: přidej cíl“.
+- **Domů:** sekce „Nejbližší cíle“ jen se 3 aktivními cíli (nejbližší termín první), jeden řádek na cíl: název, % a dny do termínu, tenký progress bar. Odkaz „Všechny (N)“ vede do Cílů. Bez cílů jen nenápadný odkaz „Cíle: přidej cíl“. (US61: dřív se tu ukazovaly všechny cíle a zabíraly většinu stránky.)
+- **Spodní menu:** vlastní záložka **Cíle** (ikona terče) mezi Progres a Profil; na desktopu i v bočním menu.
 - **Cíle** (`/cile`): aktivní, splněné a vyřazené; u každého Upravit, Splněno, Vyřadit / Znovu aktivní.
 - **Nový cíl** (`/cile/novy`): typ → cvik z číselníku (hledání + filtr podle partie) → cílová hodnota, termín, název (navržený podle hodnot), poznámka. `?cvik=<kód>` předvyplní cvik (tlačítko „Přidat cíl“ v detailu cviku), `?kod=<kód cíle>` upravuje.
 - **Detail cviku** (`/progres/cvik?cvik=`): sekce „Cíle“ s tlačítkem „Přidat cíl“; v grafu přerušovaná čára cílové hodnoty s termínem (e1RM u `e1rm`, Max kg u `sets_reps_weight`, Max opakování u `reps` bez váhy). Detail se otevře i pro cvik z číselníku, který ještě nebyl odcvičený.
