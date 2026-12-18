@@ -15,14 +15,13 @@
 8. Přihlášení jen pro Romana, data v Supabase.
 
 ## Další verze
-- **v2:** grafy (max kg, objem, odhad 1RM), osobní rekordy, offline režim.
-- **v3:** trenér napojený přímo na databázi (MCP konektor do Supabase), bez kopírování.
-- **v4:** Galaxy Watch 5 Pro: Android appka Atlas Sync čte Samsung Health (Samsung Health Data SDK) a posílá data do Atlasu, appka Atlas Watch na hodinkách ukazuje trénink a měří tep. PWA k datům hodinek přístup nemá. Podrobnosti v `docs/galaxy-watch/`.
+- **v2 (hotovo):** grafy (max kg, objem, odhad 1RM), osobní rekordy, statistiky, gamifikace, cíle, ranní měření. Offline režim zamítnutý.
+- **v3 (hotovo):** trenér napojený přímo na databázi přes MCP konektor Atlasu (`/api/mcp`), bez kopírování.
+- **v4 (plán):** Galaxy Watch 5 Pro: Android appka „Atlas Sync“ čte Samsung Health (Samsung Health Data SDK) a posílá do Atlasu spánek, aktivitu a složení těla, appka „Atlas Watch“ na hodinkách ukazuje trénink a měří tep, později GPS. PWA k datům hodinek přístup nemá. Podrobnosti v `docs/galaxy-watch/`.
+- **Redesign** celé appky (US62).
 
 ## Stav
-- [x] Kostra appky (Next.js, Supabase, PWA, přihlášení, layout)
-- [x] 01 Import tréninku (`docs/features/01-import-treninku.md`), formát dat `docs/schema.md`, soubory pro Claude projekt trenéra `docs/trainer/`
-- [ ] Další funkce MVP: specifikace postupně v `docs/features/`
+Co je hotové, rozpracované a co se chystá, je v `docs/BACKLOG.md` (každá položka má ID `USn`). Specifikace funkcí jsou v `docs/features/`.
 
 ## Design
 Tmavý vzhled s ametystovým akcentem a přechodem modrá → fialová → růžová. Náhled obrazovek: https://claude.ai/artifact/6NyHTJTgeuiiz7vr7xHUhT
