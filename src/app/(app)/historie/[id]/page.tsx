@@ -29,6 +29,9 @@ import { SummaryView } from "./summary-view";
 import { getGame } from "@/lib/data/game";
 import { protocolGame } from "@/lib/game/engine";
 import { SessionGamePage } from "./game-page";
+import { getReadinessReadings } from "@/lib/data/readiness";
+import { checkinReadiness, snapshot } from "@/lib/readiness";
+import { ReadinessBadge } from "@/components/readiness";
 
 export const metadata: Metadata = { title: "Souhrn tréninku" };
 
@@ -45,14 +48,21 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
   const session = loaded.value;
   if (!session || session.status !== "done") notFound();
 
-  const [days, history, past, catalog, review, game] = await Promise.all([
+  const [days, history, past, catalog, review, game, readings] = await Promise.all([
     getDaysSinceLast(session),
     getProgressSets(),
     getPastSessions(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
     getGame(),
+    getReadinessReadings(),
   ]);
+  const readiness = snapshot(
+    checkinReadiness(session.checkin),
+    "checkin",
+    readings.ok ? readings.value : [],
+    session.startedAt,
+  );
   const state = game.ok ? game.value : null;
   const sessionGame = state?.settings.enabled ? state.sessions.get(session.id) : undefined;
   const latest = state ? [...state.sessions.values()].at(-1)?.sessionId === session.id : false;
@@ -64,7 +74,13 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
     for (const s of history.value) if (Date.parse(s.startedAt) < before) addToBook(book, s.key, s);
     records = sessionRecords(session.exercises, session.sets, book, catalog.value);
   }
-  const protocol = buildProtocol(session, days.ok ? days.value : null, records, protocolGame(state, session.id));
+  const protocol = buildProtocol(
+    session,
+    days.ok ? days.value : null,
+    records,
+    protocolGame(state, session.id),
+    readiness,
+  );
   const rest = protocol.rest_summary?.between_sets_avg_s;
   const summary =
     history.ok && past.ok && catalog.ok
@@ -172,6 +188,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
 
         <section className="flex flex-col gap-2 rounded-3xl bg-card p-5 text-sm">
           <h2 className="font-heading text-lg font-bold">Check-in a poznámky</h2>
+          {protocol.readiness ? <ReadinessBadge readiness={protocol.readiness} /> : null}
           <p>
             Spánek {protocol.checkin.sleep}/5 · energie {protocol.checkin.energy}/5 · svalovka{" "}
             {protocol.checkin.soreness}/5

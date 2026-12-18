@@ -1,4 +1,5 @@
 import type { LoggedExercise, LoggedSet, Protocol } from "@/lib/schemas/protocol";
+import { READINESS_SOURCE_LABEL, diffLabel } from "@/lib/readiness";
 import { SET_ISSUE_LABEL, SKIP_REASON_LABEL } from "./skip";
 
 /** Readable Czech text of a protocol, for people (and for pasting anywhere). */
@@ -97,7 +98,9 @@ export function protocolToText(p: Protocol): string {
   if (c.pain) checkin += `. Bolí: ${c.pain}`;
   if (c.note) checkin += `. ${c.note}`;
   if (c.body_weight_kg !== undefined) checkin += `. Váha ${num.format(c.body_weight_kg)} kg`;
-  lines.push(checkin, "");
+  lines.push(checkin);
+  if (p.readiness) lines.push(readinessLine(p.readiness));
+  lines.push("");
 
   p.exercises.forEach((ex, i) => {
     const tags = [ex.added ? "přidáno v posilovně" : null, ex.superset ? `supersérie ${ex.superset}` : null].filter(Boolean);
@@ -149,4 +152,11 @@ export function protocolToText(p: Protocol): string {
   if (p.notes) lines.push(`Poznámka: ${p.notes}`);
 
   return lines.join("\n");
+}
+
+/** "Připravenost 62/100 (z check-inu), o 8 pod tvým obvyklým (70)". */
+export function readinessLine(r: NonNullable<Protocol["readiness"]>) {
+  let line = `Připravenost ${r.score}/100 (${READINESS_SOURCE_LABEL[r.source]})`;
+  if (r.baseline !== null && r.diff_vs_baseline !== null) line += `, ${diffLabel(r.diff_vs_baseline)} (${r.baseline})`;
+  return line;
 }

@@ -8,6 +8,8 @@ import { getCatalog } from "@/lib/data/exercises";
 import { getLastTimes } from "@/lib/data/progress";
 import { countLabel } from "@/lib/format-plan";
 import { exerciseKey, lastTimeSummary } from "@/lib/workout/last-time";
+import { getReadinessReadings } from "@/lib/data/readiness";
+import { baselineOf, countOf } from "@/lib/readiness";
 import { PlanReview, type LastByCode, type PlanRow } from "./plan-review";
 
 export const metadata: Metadata = { title: "Začít trénink" };
@@ -22,7 +24,9 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
   const item = queue.ok ? queue.items.find((i) => i.id === id) : undefined;
   if (!item) redirect("/");
 
-  const [lastTimes, catalog] = await Promise.all([getLastTimes(), getCatalog()]);
+  const [lastTimes, catalog, readings] = await Promise.all([getLastTimes(), getCatalog(), getReadinessReadings()]);
+  const readingList = readings.ok ? readings.value : [];
+  const readiness = { baseline: baselineOf(readingList, "checkin"), count: countOf(readingList, "checkin") };
   const catalogList = catalog.ok ? catalog.value : [];
   const rows: PlanRow[] = item.workout.exercises.map((ex, i) => {
     const key = exerciseKey(
@@ -92,7 +96,7 @@ export default async function StartWorkoutPage({ params }: { params: Promise<{ i
         </p>
       ) : null}
 
-      <PlanReview plannedId={item.id} rows={rows} catalog={catalogList} lastByCode={lastByCode} />
+      <PlanReview plannedId={item.id} rows={rows} catalog={catalogList} lastByCode={lastByCode} readiness={readiness} />
     </div>
   );
 }

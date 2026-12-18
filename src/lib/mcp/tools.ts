@@ -27,6 +27,8 @@ import { describeGameError, getBadges, getGame } from "@/lib/data/game";
 import { BADGES_SCHEMA_ID, parseBadgeCatalog } from "@/lib/game/badges";
 import { protocolGame, type GameState } from "@/lib/game/engine";
 import { getGoals, sortGoals, upsertGoals, type GoalWithProgress } from "@/lib/data/goals";
+import { getReadinessReadings } from "@/lib/data/readiness";
+import { READINESS_SOURCES, baselineOf, checkinReadiness, snapshot, type ReadinessReading } from "@/lib/readiness";
 import { GOALS_SCHEMA_ID, goalInputSchema, goalIssues, type GoalInput } from "@/lib/goals/schema";
 
 /**
@@ -105,6 +107,24 @@ function lastByGroup(sets: ProgressSet[], groupOf: (code: string) => MuscleGroup
     .map(([group, d]) => ({ group, label: MUSCLE_GROUPS[group], last_date: d, days_ago: daysBetween(d, today) }));
 }
 
+/** Readiness for the coach: latest reading, usual value per source and the last readings. */
+function readinessSummary(readings: ReadinessReading[]) {
+  const latest = readings.at(-1);
+  return {
+    note:
+      "Readiness 0-100 per workout. Source today: checkin (pre-workout sleep 35 %, energy 40 %, soreness 25 % inverted); " +
+      "later also watch (Samsung Energy score). Sources are never mixed: compare a score only with the baseline of the " +
+      "same source (average of its last 10 readings). Subjective feeling, weigh it accordingly.",
+    latest: latest
+      ? { date: pragueDay(latest.at), ...snapshot(latest.score, latest.source, readings, latest.at) }
+      : null,
+    baseline_by_source: Object.fromEntries(
+      READINESS_SOURCES.map((source) => [source, baselineOf(readings, source)?.avg ?? null]),
+    ),
+    recent: readings.slice(-10).map((r) => ({ date: pragueDay(r.at), score: r.score, source: r.source })),
+  };
+}
+
 /** The game state for protocols; null when the game tables are missing (protocols still work). */
 async function gameOrNull(): Promise<GameState | null> {
   const game = await getGame();
@@ -114,18 +134,25 @@ async function gameOrNull(): Promise<GameState | null> {
 async function protocolOf(id: string, game?: Promise<GameState | null>) {
   const session = unwrap(await getSession(id));
   if (!session || session.status !== "done") return null;
-  const [days, book, catalog, review, state] = await Promise.all([
+  const [days, book, catalog, review, state, readings] = await Promise.all([
     getDaysSinceLast(session),
     getRecordBook(session.startedAt),
     getCatalog(),
     getCoachReview(session.id),
     game ?? gameOrNull(),
+    getReadinessReadings(),
   ]);
   const records =
     book.ok && catalog.ok ? sessionRecords(session.exercises, session.sets, book.value, catalog.value) : undefined;
   return {
     workout_id: session.id,
-    ...buildProtocol(session, days.ok ? days.value : null, records, protocolGame(state, session.id)),
+    ...buildProtocol(
+      session,
+      days.ok ? days.value : null,
+      records,
+      protocolGame(state, session.id),
+      snapshot(checkinReadiness(session.checkin), "checkin", readings.ok ? readings.value : [], session.startedAt),
+    ),
     coach_review: review?.text ?? null,
   };
 }
@@ -238,6 +265,7 @@ export function registerCoachTools(server: McpServer) {
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
         "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), active goals with progress, work sets per muscle group for the last 4 weeks " +
+        "readiness (0-100, with its source, compared only with the athlete's own average from the same source) " +
         "and the game levels of the muscle groups (informative only, never a reason to change the plan).",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
@@ -247,7 +275,7 @@ export function registerCoachTools(server: McpServer) {
         const today = todayKey();
         const setsPromise = getProgressSets();
         const goalsPromise = setsPromise.then((s) => getGoals(s.ok ? { sets: s.value } : {}));
-        const [finished, queue, active, sets, catalog, weight, composition, game, goals] = await Promise.all([
+        const [finished, queue, active, sets, catalog, weight, composition, game, goals, readings] = await Promise.all([
           getFinishedSessions(500),
           getQueue(),
           getActiveSession(),
@@ -257,6 +285,7 @@ export function registerCoachTools(server: McpServer) {
           bodyComposition(),
           gameOrNull(),
           goalsPromise,
+          getReadinessReadings(),
         ]);
         const workouts = unwrap(finished);
         const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
@@ -299,6 +328,7 @@ export function registerCoachTools(server: McpServer) {
             weeks: weekly.weeks,
             groups: weekly.groups.map((g) => ({ group: g.group, label: g.label, sets: g.counts })),
           },
+          readiness: readinessSummary(unwrap(readings)),
           muscle_group_levels: game?.settings.enabled
             ? {
                 note:

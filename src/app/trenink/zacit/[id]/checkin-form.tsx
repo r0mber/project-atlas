@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { startWorkout, type StartState } from "../../actions";
 import { LabelWithInfo, ScaleList } from "@/components/info-hint";
+import { ReadinessBadge } from "@/components/readiness";
+import { checkinReadiness, type Baseline } from "@/lib/readiness";
 
 const SCALES = [
   {
@@ -54,8 +56,20 @@ const SCALES = [
 ] as const;
 
 /** "How do I feel" before the workout. Goes into the protocol for the trainer. */
-export function CheckInForm({ plannedId, layout }: { plannedId: string; layout?: string }) {
+export function CheckInForm({
+  plannedId,
+  layout,
+  readiness,
+}: {
+  plannedId: string;
+  layout?: string;
+  /** My usual check-in readiness and how many check-ins it comes from. */
+  readiness: { baseline: Baseline | null; count: number };
+}) {
   const [state, action, pending] = useActionState<StartState, FormData>(startWorkout, {});
+  const [values, setValues] = useState({ sleep: 3, energy: 3, soreness: 3 });
+  const score = checkinReadiness(values);
+  const { baseline } = readiness;
 
   return (
     <form action={action} className="flex flex-col gap-5">
@@ -80,6 +94,7 @@ export function CheckInForm({ plannedId, layout }: { plannedId: string; layout?:
                   name={scale.name}
                   value={n}
                   defaultChecked={n === 3}
+                  onChange={() => setValues((v) => ({ ...v, [scale.name]: n }))}
                   className="peer sr-only"
                 />
                 <span
@@ -99,6 +114,16 @@ export function CheckInForm({ plannedId, layout }: { plannedId: string; layout?:
           </div>
         </fieldset>
       ))}
+
+      <ReadinessBadge
+        readiness={{
+          score,
+          source: "checkin",
+          baseline: baseline?.avg ?? null,
+          diff_vs_baseline: baseline ? score - baseline.avg : null,
+        }}
+        count={readiness.count}
+      />
 
       <label className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Něco bolí? (nepovinné)</span>
