@@ -148,11 +148,14 @@ async function bodyWeight(r: Range = {}) {
   };
 }
 
-/** Morning measurements with body composition from the watch, plus changes of muscle and fat over 4 and 12 weeks. */
+/** Morning measurements with waist and body composition from the watch, plus changes over 4 and 12 weeks. */
 async function bodyComposition(r: Range = {}) {
   const list = unwrap(await getBodyMeasurements()).filter((m) => inRange(m.day, r));
-  const measured = list.filter((m) => m.muscleKg !== null || m.fatPct !== null || m.fatKg !== null || m.waterKg !== null);
-  const change = (key: "muscleKg" | "fatPct" | "fatKg", days: number) => {
+  const measured = list.filter(
+    (m) => m.waistCm !== null || m.muscleKg !== null || m.fatPct !== null || m.fatKg !== null || m.waterKg !== null,
+  );
+  const lastWaist = [...measured].reverse().find((m) => m.waistCm !== null);
+  const change = (key: "muscleKg" | "fatPct" | "fatKg" | "waistCm", days: number) => {
     const c = seriesChange(compositionSeries(list, key), days);
     return c === null ? null : round(c);
   };
@@ -169,9 +172,21 @@ async function bodyComposition(r: Range = {}) {
           body_water_kg: last.waterKg,
           bmi: last.bmi,
           bmr_kcal: last.bmrKcal,
+          waist_cm: lastWaist?.waistCm ?? null,
+          waist_last_day: lastWaist?.day ?? null,
           measurements_total: measured.length,
-          change_4w: { skeletal_muscle_kg: change("muscleKg", 28), body_fat_pct: change("fatPct", 28), body_fat_kg: change("fatKg", 28) },
-          change_12w: { skeletal_muscle_kg: change("muscleKg", 84), body_fat_pct: change("fatPct", 84), body_fat_kg: change("fatKg", 84) },
+          change_4w: {
+            skeletal_muscle_kg: change("muscleKg", 28),
+            body_fat_pct: change("fatPct", 28),
+            body_fat_kg: change("fatKg", 28),
+            waist_cm: change("waistCm", 28),
+          },
+          change_12w: {
+            skeletal_muscle_kg: change("muscleKg", 84),
+            body_fat_pct: change("fatPct", 84),
+            body_fat_kg: change("fatKg", 84),
+            waist_cm: change("waistCm", 84),
+          },
         }
       : null,
   };
@@ -210,7 +225,9 @@ const GOALS_NOTE =
 
 const COMPOSITION_NOTE =
   "Body composition comes from a Samsung Galaxy Watch (bioimpedance), entered by hand, usually once a week in the morning. " +
-  "Single values are rough and swing with hydration; judge the trend over several weeks, not one reading.";
+  "Single values are rough and swing with hydration; judge the trend over several weeks, not one reading. " +
+  "Waist circumference (cm) is measured by hand with a tape (morning, fasted, at the navel, after breathing out): " +
+  "weight going up with a steady waist suggests muscle, a growing waist suggests fat.";
 
 export function registerCoachTools(server: McpServer) {
   server.registerTool(
@@ -220,8 +237,7 @@ export function registerCoachTools(server: McpServer) {
       description:
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
-        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat), active goals with progress, " +
-        "work sets per muscle group for the last 4 weeks " +
+        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), active goals with progress, work sets per muscle group for the last 4 weeks " +
         "and the game levels of the muscle groups (informative only, never a reason to change the plan).",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
@@ -479,9 +495,9 @@ export function registerCoachTools(server: McpServer) {
     {
       title: "Složení těla",
       description:
-        "Body composition measurements the athlete entered in the app, oldest first: date, weight, skeletal muscle kg, " +
-        "body fat % and kg, body water kg, BMI and BMR (kcal); a missing value is null. Plus the latest values and the change of " +
-        "muscle and fat over 4 and 12 weeks. Use it to judge whether the athlete gains muscle rather than fat " +
+        "Body composition measurements the athlete entered in the app, oldest first: date, weight, waist circumference cm, " +
+        "skeletal muscle kg, body fat % and kg, body water kg, BMI and BMR (kcal); a missing value is null. Plus the latest values " +
+        "(waist_cm = latest waist with its date) and the change of muscle, fat and waist over 4 and 12 weeks. Use it to judge whether the athlete gains muscle rather than fat " +
         "(together with get_body_weight for the daily weight trend). Optional date range. " +
         COMPOSITION_NOTE,
       inputSchema: z.object(rangeShape),
@@ -496,6 +512,7 @@ export function registerCoachTools(server: McpServer) {
           measurements: measurements.map((m) => ({
             date: m.day,
             weight_kg: m.kg,
+            waist_cm: m.waistCm,
             skeletal_muscle_kg: m.muscleKg,
             body_fat_pct: m.fatPct,
             body_fat_kg: m.fatKg,

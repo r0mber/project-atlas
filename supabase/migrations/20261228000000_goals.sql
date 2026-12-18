@@ -1,4 +1,4 @@
--- Atlas: goals agreed with the coach (docs/features/26-cile.md).
+-- Atlas: goals agreed with the coach (docs/features/27-cile.md).
 --
 -- Stored is only the goal itself. How far the athlete is (current value, progress) is computed
 -- from the workout history and body measurements every time. Atlas marks a goal `achieved`

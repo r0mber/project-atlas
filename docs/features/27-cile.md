@@ -1,4 +1,4 @@
-# 26 – Cíle (US11)
+# 27 – Cíle (US11)
 
 ## Proč
 Roman chce mít cíle domluvené s trenérem přímo v appce a vidět, jak daleko od nich je. Trenér je má vidět taky a po Romanově souhlasu je zapisovat. Cíle **nejsou součástí gamifikace** (žádné XP) a plán nemění.
@@ -12,7 +12,7 @@ Roman chce mít cíle domluvené s trenérem přímo v appce a vidět, jak dalek
   | `sets_reps_weight` | `sets`, `reps`, `kg`, `rpe_max?` | nejtěžší váha, se kterou bylo v jednom tréninku `sets` sérií po aspoň `reps` op. (za 12 týdnů) | v jednom tréninku aspoň `sets` sérií s ≥ `reps` op. a ≥ `kg`; s `rpe_max` se počítají jen série se zapsaným RPE ≤ limit |
   | `reps` | `reps`, `kg?` | nejvíc opakování v jedné sérii (s váhou ≥ kg) za 12 týdnů | jedna série ≥ `reps` |
   | `body_weight` | `kg`, `direction` up/down | vyhlazený trend váhy (stejný jako graf) | trend od založení dosáhne hodnoty |
-  | `waist_cm` | `max_cm` | vyhlazený trend pasu (`body_weights.waist_cm`, PR s obvodem pasu) | když byl trend při založení nad limitem: jakmile klesne pod; jinak k termínu, pokud trend limit nepřekročil |
+  | `waist_cm` | `max_cm` | vyhlazený trend pasu (`body_weights.waist_cm`, viz 26-obvod-pasu.md) | když byl trend při založení nad limitem: jakmile klesne pod; jinak k termínu, pokud trend limit nepřekročil |
   | `workouts_count` | `count`, `since` | odcvičené tréninky od `since` (do `due`) | počet ≥ `count` |
   | `manual` | `{}` | – | sportovec označí ručně |
 - Výkony se do splnění počítají **od dne založení cíle**. Aktivní cíl, který data ukážou jako splněný, appka při načtení sama přepne na `achieved` s datem splnění.

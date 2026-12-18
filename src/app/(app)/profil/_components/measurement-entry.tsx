@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FormEvent } from "react";
 import { Check, ChevronDown, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,9 @@ import { saveMeasurement, type MeasurementInput } from "../actions";
 
 type OptKey = Exclude<keyof MeasurementInput, "day" | "kg">;
 
+const WAIST = { key: "waistCm", label: "Obvod pasu", unit: "cm", placeholder: "86,5" } as const;
+
+/** Body composition from the watch. */
 const FIELDS: { key: OptKey; label: string; unit: string; placeholder: string; integer?: boolean }[] = [
   { key: "muscleKg", label: "Kosterní svaly", unit: "kg", placeholder: "36,2" },
   { key: "fatPct", label: "Tělesný tuk", unit: "%", placeholder: "18,5" },
@@ -21,8 +24,9 @@ const inputClass =
   "h-11 w-full rounded-xl border border-input bg-secondary px-3 text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
 const parseNum = (s: string) => Number(s.replace(",", ".").replace(/\s/g, "").trim());
+const fmt = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 
-/** Morning measurement outside a workout: weight (required) and optional body composition from the watch. */
+/** Morning measurement outside a workout: weight, waist and body composition from the watch, any of them on its own. */
 export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; today: string }) {
   const [day, setDay] = useState(today);
   const [kg, setKg] = useState("");
@@ -31,16 +35,18 @@ export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; tod
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const hintId = useId();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const weight = parseNum(kg);
-    if (!kg.trim() || !Number.isFinite(weight)) {
-      setError("Zadej váhu, třeba 82,4.");
+    const weight = kg.trim() ? parseNum(kg) : null;
+    if (weight !== null && !Number.isFinite(weight)) {
+      setError("Váha: zadej číslo, třeba 82,4.");
       return;
     }
-    const input: MeasurementInput = { day, kg: weight };
-    for (const f of FIELDS) {
+    const input: MeasurementInput = { day };
+    if (weight !== null) input.kg = weight;
+    for (const f of [WAIST, ...FIELDS]) {
       const raw = opt[f.key]?.trim();
       if (!raw) continue;
       const n = parseNum(raw);
@@ -51,12 +57,21 @@ export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; tod
       input[f.key] = n;
     }
     const withComposition = FIELDS.some((f) => input[f.key] !== undefined);
+    if (weight === null && input.waistCm === undefined && !withComposition) {
+      setError("Zadej váhu, třeba 82,4, nebo jinou hodnotu (pas, složení těla).");
+      return;
+    }
+    const parts = [
+      weight !== null ? `${fmt(weight)} kg` : null,
+      input.waistCm !== undefined ? `pas ${fmt(input.waistCm)} cm` : null,
+      withComposition ? "složení těla" : null,
+    ].filter(Boolean);
     setError(null);
     start(async () => {
       const res = await saveMeasurement(input);
       if (res.ok) {
         setSaved(
-          `Uloženo ${String(Math.round(weight * 10) / 10).replace(".", ",")} kg${withComposition ? " a složení těla" : ""}` +
+          `Uloženo ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " a " : ""}${parts.at(-1)}` +
             (day === today ? "." : ` k ${Number(day.slice(8))}. ${Number(day.slice(5, 7))}.`),
         );
         setKg("");
@@ -81,7 +96,6 @@ export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; tod
                 setKg(e.target.value);
                 setSaved(null);
               }}
-              aria-invalid={error && !kg.trim() ? true : undefined}
               className={cn(inputClass, "pr-10")}
             />
             <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">kg</span>
@@ -105,11 +119,30 @@ export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; tod
         aria-expanded={open}
         className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-1 text-left text-sm font-semibold text-primary"
       >
-        Složení těla z hodinek (volitelné)
+        Obvod pasu a složení těla (volitelné)
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open ? (
         <div className="grid grid-cols-2 gap-2">
+          <label className="col-span-2 flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Obvod pasu (cm)</span>
+            <input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={WAIST.placeholder}
+              value={opt.waistCm ?? ""}
+              onChange={(e) => {
+                setOpt((o) => ({ ...o, waistCm: e.target.value }));
+                setSaved(null);
+              }}
+              aria-describedby={`${hintId}-waist`}
+              className={inputClass}
+            />
+            <span id={`${hintId}-waist`} className="text-xs leading-relaxed text-muted-foreground">
+              Ráno nalačno, ve výšce pupku, po výdechu, metr nestahovat.
+            </span>
+          </label>
+          <span className="col-span-2 pt-2 text-xs font-semibold text-muted-foreground">Složení těla z hodinek</span>
           {FIELDS.map((f) => (
             <label key={f.key} className="flex min-w-0 flex-col gap-1">
               <span className="text-xs text-muted-foreground">
@@ -149,7 +182,8 @@ export function MeasurementEntry({ lastKg, today }: { lastKg: number | null; tod
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Jedno měření za den, další zápis ho doplní nebo přepíše. Váha z check-inu se do trendu počítá taky.
+          Jedno měření za den, další zápis ho doplní nebo přepíše. Každá hodnota jde zapsat i samostatně. Váha z
+          check-inu se do trendu počítá taky.
         </p>
       )}
     </form>

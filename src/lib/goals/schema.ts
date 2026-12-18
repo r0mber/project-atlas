@@ -2,7 +2,7 @@ import { z } from "zod";
 import { exerciseCodeSchema } from "@/lib/schemas/plan";
 
 /**
- * Goals agreed with the coach (atlas.goals/v1). Spec: docs/features/26-cile.md.
+ * Goals agreed with the coach (atlas.goals/v1). Spec: docs/features/27-cile.md.
  * A goal stores only what to reach; progress is computed from the data (src/lib/goals/evaluate.ts).
  * Pure, usable on server and client.
  */
