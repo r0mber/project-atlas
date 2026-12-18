@@ -250,7 +250,13 @@ export function getSession(id: string) {
   return loadSession(id);
 }
 
-export type FinishedSession = { id: string; title: string; startedAt: string; finishedAt: string };
+export type FinishedSession = {
+  id: string;
+  title: string;
+  startedAt: string;
+  finishedAt: string;
+  sessionRpe: number | null;
+};
 
 /** Finished workouts, newest first (history list). */
 export async function getFinishedSessions(
@@ -260,7 +266,7 @@ export async function getFinishedSessions(
   const { supabase } = await db();
   let query = supabase
     .from("workout_sessions")
-    .select("id, title, started_at, finished_at")
+    .select("id, title, started_at, finished_at, session_rpe")
     .eq("status", "done");
   if (range?.from) query = query.gte("started_at", range.from);
   if (range?.to) query = query.lt("started_at", range.to);
@@ -273,6 +279,7 @@ export async function getFinishedSessions(
       title: r.title,
       startedAt: r.started_at,
       finishedAt: r.finished_at ?? r.started_at,
+      sessionRpe: r.session_rpe === null ? null : Number(r.session_rpe),
     })),
   };
 }

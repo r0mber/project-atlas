@@ -63,3 +63,26 @@ export async function updateSessionTimes(input: z.input<typeof timesSchema>): Pr
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+const rpeSchema = z.object({ id: z.uuid(), sessionRpe: z.number().int().min(1).max(10).nullable() });
+
+/** Sets (or clears) the RPE of a whole finished workout, e.g. entered 10–30 minutes after the end. */
+export async function updateSessionRpe(input: z.input<typeof rpeSchema>): Promise<TimesResult> {
+  await requireUser();
+  const parsed = rpeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "RPE musí být 1–10." };
+  const { id, sessionRpe } = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .update({ session_rpe: sessionRpe })
+    .eq("id", id)
+    .eq("status", "done")
+    .select("id");
+  if (error) return { ok: false, error: describeSessionError(error) };
+  if (!data?.length) return { ok: false, error: "Trénink se nenašel." };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

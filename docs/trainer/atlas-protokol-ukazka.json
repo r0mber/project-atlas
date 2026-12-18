@@ -89,5 +89,6 @@
     "total_min": 24
   },
   "session_rpe": 8,
+  "session_load": 512,
   "notes": "Celkově dobré, rameno při benchi trochu cítím."
 }

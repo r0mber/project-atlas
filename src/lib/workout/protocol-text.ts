@@ -149,6 +149,7 @@ export function protocolToText(p: Protocol): string {
     lines.push("", `Pauzy: ${parts.join(", ")}`);
   }
   if (p.session_rpe !== null) lines.push(`Celkové RPE: ${num.format(p.session_rpe)}/10`);
+  if (p.session_load != null) lines.push(`Zátěž: ${num.format(p.session_load)} AU (RPE × minuty)`);
   if (p.notes) lines.push(`Poznámka: ${p.notes}`);
 
   return lines.join("\n");

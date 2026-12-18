@@ -144,6 +144,7 @@ Vznikne po tréninku, export je na obrazovce Souhrn (`/historie/[id]`, viz `docs
     "total_min": 26                      // součet všech pauz
   },
   "session_rpe": 7,                      // celková náročnost tréninku
+  "session_load": 420,                   // zátěž = session_rpe × duration_min (AU), null bez RPE (spec 33)
   "notes": "Celkově dobré, na konci únava.",
   "game": {                              // volitelné, když je hra zapnutá (spec 19)
     "xp": 148, "level": 2, "title": "Začátečník", "total_xp": 420, "streak_weeks": 1,
