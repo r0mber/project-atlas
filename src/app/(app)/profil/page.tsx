@@ -16,7 +16,8 @@ import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
 import { TIER_LABEL } from "@/lib/game/badges";
 import { GROUP_XP_PER_SET } from "@/lib/game/levels";
-import { GroupLevelList } from "@/components/game/group-levels";
+import { MuscleMap } from "@/components/game/muscle-map";
+import { muscleMap } from "@/lib/game/recovery";
 import { pragueDay, shortDay, longDay, todayKey } from "@/lib/progress/dates";
 import { cn } from "@/lib/utils";
 
@@ -167,11 +168,14 @@ export default async function ProfilePage() {
           <div className="flex flex-col gap-0.5">
             <h2 className="font-heading text-lg font-bold">Partie</h2>
             <p className="text-[13px] text-muted-foreground">
-              Každá partie má vlastní úroveň a titul. Pracovní série dá své partii {GROUP_XP_PER_SET} XP.
+              Barva svalu ukazuje regeneraci. Klepni na sval nebo řádek pro detail. Pracovní série dá své partii{" "}
+              {GROUP_XP_PER_SET} XP.
             </p>
           </div>
-          <GroupLevelList groups={game.groups.filter((g) => !g.hidden)} collecting={game.collecting} />
+          <MuscleMap groups={muscleMap(game)} />
           <p className="text-xs text-muted-foreground">
+            Regenerace je hrubý odhad: partie potřebuje 36 h + 4 h za každou pracovní sérii posledního tréninku (48 až
+            96 h).
             Úroveň partie nikdy neklesá (10 sérií = úroveň 1, 40 = 2, 90 = 3, 250 = 5). Tituly: Nováček, Učeň (1),
             Tovaryš (2), Řemeslník (3), Znalec (4), Mistr (5), Velmistr (7), Mýtus (10). Rezavá je partie netrénovaná
             přes 10 dní nebo pod 30 % obvyklého objemu. Skrýt partie jde v Nastavení.

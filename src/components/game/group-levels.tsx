@@ -1,10 +1,9 @@
 import { ArrowUp } from "lucide-react";
-import type { GroupGain, GroupStat } from "@/lib/game/engine";
-import { GROUP_XP_PER_SET, groupTitleOf, type GroupLevelInfo } from "@/lib/game/levels";
+import type { GroupGain } from "@/lib/game/engine";
+import { GROUP_XP_PER_SET, type GroupLevelInfo } from "@/lib/game/levels";
 import { cn } from "@/lib/utils";
 import { fmtXp } from "./level-ring";
 
-const sets = (n: number) => (n <= 4 ? "série" : "sérií");
 
 /**
  * XP bar of a muscle group's level. With `from` (the level before a workout) the part gained
@@ -47,43 +46,6 @@ function LevelChip({ level, dim, className }: { level: number; dim?: boolean; cl
       <span className="font-heading text-lg font-bold">{level}</span>
       <span className="text-[9px] font-semibold tracking-wide uppercase">úr.</span>
     </span>
-  );
-}
-
-/** All muscle groups on the profile: level, rank, XP bar to the next level, rust. */
-export function GroupLevelList({ groups, collecting }: { groups: GroupStat[]; collecting: boolean }) {
-  return (
-    <ul className="flex flex-col gap-3.5">
-      {groups.map((g) => {
-        const p = g.progress;
-        const rusty = g.neglected && !collecting;
-        const left = Math.max(1, Math.ceil((p.levelSize - p.intoLevel) / GROUP_XP_PER_SET));
-        return (
-          <li key={g.group} className="flex items-center gap-3">
-            <LevelChip level={g.level} dim={rusty} />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate text-sm">
-                  <span className="font-semibold">{g.label}</span>
-                  <span className="text-muted-foreground"> · {p.title}</span>
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {fmtXp(p.intoLevel)} / {fmtXp(p.levelSize)} XP
-                </span>
-              </div>
-              <GroupBar info={p} />
-              <span className={cn("text-xs", rusty ? "text-warning" : "text-muted-foreground")}>
-                {rusty
-                  ? g.daysSince === null
-                    ? "Zatím netrénováno"
-                    : `Rezaví: ${g.daysSince} dní bez tréninku nebo málo objemu`
-                  : `Do úrovně ${g.level + 1} (${groupTitleOf(g.level + 1)}) ${left} ${sets(left)}`}
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
