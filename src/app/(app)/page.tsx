@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronRight, CircleCheck, Download, Play, Target, Timer, Trophy, X } from "lucide-react";
+import { ChevronRight, CircleCheck, Download, Play, Sparkles, Target, Timer, Trophy, X } from "lucide-react";
 import { AtlasMark } from "@/components/atlas-logo";
 import { Button } from "@/components/ui/button";
 import { getQueue, type QueuedWorkout } from "@/lib/data/planned-workouts";
@@ -9,7 +9,8 @@ import { getCatalog } from "@/lib/data/exercises";
 import { getProgressSets } from "@/lib/data/progress";
 import { countLabel, summarizeExercise } from "@/lib/format-plan";
 import { dashboardStats, type DashboardStats } from "@/lib/progress/dashboard";
-import { daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
+import { addMonths, daysBetween, pragueDay, todayKey } from "@/lib/progress/dates";
+import { periodName } from "@/lib/progress/recap";
 import { fmtNum, fmtTopSet, progressHref } from "@/lib/progress/stats";
 import { cn } from "@/lib/utils";
 import { removeFromQueue } from "./import/actions";
@@ -94,6 +95,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             Trénink uložený. Dobrá práce!
           </p>
         ) : null}
+
+        <RecapNudge today={today} sessions={sessions} />
 
         {game ? <GameStrip game={game} /> : null}
         {!gameRes.ok ? (
@@ -511,6 +514,27 @@ function LastWorkout({ session, sets, today }: { session: FinishedSession; sets:
           </span>
         ) : null}
       </span>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </Link>
+  );
+}
+
+/** First week of a month: link to the recap of the month that just ended, if there was a workout in it. */
+function RecapNudge({ today, sessions }: { today: string; sessions: FinishedSession[] }) {
+  if (Number(today.slice(8, 10)) > 7) return null;
+  const month = addMonths(today.slice(0, 7), -1);
+  const count = sessions.filter((s) => pragueDay(s.startedAt).startsWith(month)).length;
+  if (!count) return null;
+  return (
+    <Link
+      href={`/historie/rekapitulace?obdobi=${month}`}
+      className="flex min-h-16 items-center gap-3 rounded-2xl border border-primary/30 bg-card px-4 py-3"
+    >
+      <Sparkles className="size-5 shrink-0 text-primary" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold">Tvůj {periodName({ kind: "month", month })} je hotový</span>
+        <span className="text-xs text-muted-foreground">Podívej se na rekapitulaci</span>
+      </div>
       <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   );

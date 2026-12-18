@@ -14,7 +14,7 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | [#53](https://github.com/r0mber/project-atlas/pull/53) | [29](features/29-uroven-sily.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
+| US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | [#PR](https://github.com/r0mber/project-atlas/pull/PR) | [30](features/30-rekapitulace.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -36,7 +36,6 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
 | US42 | Mapa svalů s regenerací | Silueta těla obarvená podle odpočinku a zanedbání | ne |
-| US43 | Měsíční a roční rekapitulace | Karty ve stylu „rok ve sportu“ | ne |
 
 ## ❓ K rozhodnutí
 
@@ -102,3 +101,4 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US11 | Cíle s trenérem | #46 | [27](features/27-cile.md) |
 | US41 | Hlasové hlášení v pauze | #50 | [28](features/28-hlasove-hlaseni.md) |
 | US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
+| US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
