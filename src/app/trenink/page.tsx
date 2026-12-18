@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { getActiveSession } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
 import { getLastTimes, getProgressSets } from "@/lib/data/progress";
+import { getGoalList } from "@/lib/data/goals";
+import { goalTag } from "@/lib/goals/schema";
+import { todayKey } from "@/lib/progress/dates";
 import { averageByKey } from "@/lib/workout/last-time";
 import { addToBook, type RecordBook } from "@/lib/workout/records";
 import { AVG_DAYS } from "@/lib/workout/summary";
@@ -13,11 +16,12 @@ export const metadata: Metadata = { title: "Trénink" };
 
 /** Workout mode for the running workout. Start one from the home screen. */
 export default async function WorkoutPage() {
-  const [active, catalog, lastTimes, history] = await Promise.all([
+  const [active, catalog, lastTimes, history, goals] = await Promise.all([
     getActiveSession(),
     getCatalog(),
     getLastTimes(),
     getProgressSets(),
+    getGoalList(),
   ]);
 
   if (!active.ok) {
@@ -44,6 +48,14 @@ export default async function WorkoutPage() {
     averages = averageByKey(history.value, start - AVG_DAYS * 86_400_000, start);
   }
 
+  // Active goals per exercise code, shown as a quiet tag (information only, the plan stays).
+  const goalTags: Record<string, string[]> = {};
+  const today = todayKey();
+  for (const g of goals.ok ? goals.value : []) {
+    if (g.status !== "active" || !g.exercise_id) continue;
+    (goalTags[g.exercise_id] ??= []).push(goalTag(g, today));
+  }
+
   // Without the catalog (migration not run yet) the workout still runs, only replacing has nothing to pick from.
   return (
     <WorkoutRunner
@@ -52,6 +64,7 @@ export default async function WorkoutPage() {
       lastTimes={lastTimes.ok ? lastTimes.value : null}
       recordBook={recordBook}
       averages={averages}
+      goalTags={goalTags}
     />
   );
 }

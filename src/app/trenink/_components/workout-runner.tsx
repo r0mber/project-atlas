@@ -15,6 +15,7 @@ import {
   Plus,
   Replace,
   SkipForward,
+  Target,
   Trophy,
   Undo2,
   X,
@@ -77,6 +78,7 @@ export function WorkoutRunner({
   lastTimes,
   recordBook,
   averages,
+  goalTags,
 }: {
   session: WorkoutSession;
   catalog: CatalogExercise[];
@@ -86,6 +88,8 @@ export function WorkoutRunner({
   recordBook: RecordBook | null;
   /** Average of the last 6 weeks per exercise; null = could not be loaded. */
   averages: Averages | null;
+  /** Active goals per catalog code, e.g. "Cíl: 5×3×85 kg do 31. 3." (information only). */
+  goalTags: Record<string, string[]>;
 }) {
   const [catalog, setCatalog] = useState(initialCatalog);
   const [exercises, setExercises] = useState(session.exercises);
@@ -637,6 +641,7 @@ export function WorkoutRunner({
           </h1>
           <ExerciseMeta exercise={current} />
           <CoachNote exercise={current} catalog={catalog} />
+          <GoalTags exercise={current} tags={goalTags} />
           {challenge && challengeDueNow && !showChallenge ? (
             <button
               type="button"
@@ -907,6 +912,26 @@ function remainingPlanned(ex: SessionExercise, sets: SessionSet[]) {
   if (ex.plan.type !== "strength") return 0;
   const covered = new Set(setsOf(sets, ex.id).map((s) => s.plannedIndex));
   return ex.plan.sets.filter((_, i) => !covered.has(i)).length;
+}
+
+/** Active goals of the exercise being done (the replacement when replaced). Information only. */
+function GoalTags({ exercise, tags }: { exercise: SessionExercise; tags: Record<string, string[]> }) {
+  const ref = exercise.replacedWith ? exercise.replacedExercise : exercise.exercise;
+  const list = ref?.code ? tags[ref.code] : undefined;
+  if (!list?.length) return null;
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1.5">
+      {list.map((tag) => (
+        <li
+          key={tag}
+          className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground"
+        >
+          <Target className="size-3.5 text-primary" aria-hidden="true" />
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The coach's standing cue for the exercise being done (the replacement when replaced). */

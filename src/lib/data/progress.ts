@@ -29,6 +29,7 @@ type ExerciseRow = {
 type SetRow = {
   session_id: string;
   kind: string;
+  rpe: number | string | null;
   reps: number | null;
   duration_s: number | null;
   weight_kg: number | string | null;
@@ -69,7 +70,7 @@ export async function getProgressSets(): Promise<Result<ProgressSet[]>> {
     const { data, error } = await supabase
       .from("session_sets")
       .select(
-        "session_id, kind, reps, duration_s, weight_kg, completed_at, " +
+        "session_id, kind, reps, duration_s, weight_kg, rpe, completed_at, " +
           "exercise:session_exercises!session_sets_exercise_id_fkey!inner(name, replaced_with, type, skipped, exercise_id, replaced_exercise_id), " +
           "session:workout_sessions!session_sets_session_id_fkey!inner(started_at, status)",
       )
@@ -96,6 +97,7 @@ export async function getProgressSets(): Promise<Result<ProgressSet[]>> {
         reps: num(row.reps),
         durationS: num(row.duration_s),
         weightKg: num(row.weight_kg),
+        rpe: num(row.rpe),
       });
     }
     if (!data || data.length < PAGE) break;

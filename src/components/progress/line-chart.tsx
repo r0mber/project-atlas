@@ -22,14 +22,23 @@ const PAD_X = 4; // % of width kept free left and right so edge dots are not cut
  * One-series line chart. Tap or drag across it to read a workout;
  * the readout above shows the selected point (the latest one by default).
  */
-export function LineChart({ points, metric }: { points: ChartPoint[]; metric: MetricKey }) {
+export function LineChart({
+  points,
+  metric,
+  target,
+}: {
+  points: ChartPoint[];
+  metric: MetricKey;
+  /** Goal: a dashed horizontal line with a label, e.g. "Cíl 100 kg do 31. 3." */
+  target?: { value: number; label: string };
+}) {
   const [selected, setSelected] = useState(points.length - 1);
   const ref = useRef<HTMLDivElement>(null);
   const gradientId = useId();
 
   if (!points.length) return null;
 
-  const values = points.map((p) => p.value);
+  const values = [...points.map((p) => p.value), ...(target ? [target.value] : [])];
   let lo = Math.min(...values);
   let hi = Math.max(...values);
   if (lo === hi) {
@@ -119,6 +128,21 @@ export function LineChart({ points, metric }: { points: ChartPoint[]; metric: Me
                 </>
               ) : null}
             </svg>
+            {target ? (
+              <div
+                className="pointer-events-none absolute inset-x-0 border-t border-dashed border-success/80"
+                style={{ top: `${y(target.value)}%` }}
+              >
+                <span
+                  className={cn(
+                    "absolute right-0 rounded bg-background/80 px-1 text-[11px] font-semibold text-success",
+                    y(target.value) < 12 ? "top-0.5" : "-top-5",
+                  )}
+                >
+                  {target.label}
+                </span>
+              </div>
+            ) : null}
             {/* crosshair */}
             <div
               className="pointer-events-none absolute inset-y-0 border-l border-dashed border-muted-foreground/50"

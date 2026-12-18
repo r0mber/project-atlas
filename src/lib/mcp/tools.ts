@@ -26,6 +26,8 @@ import { sessionRecords } from "@/lib/workout/records";
 import { describeGameError, getBadges, getGame } from "@/lib/data/game";
 import { BADGES_SCHEMA_ID, parseBadgeCatalog } from "@/lib/game/badges";
 import { protocolGame, type GameState } from "@/lib/game/engine";
+import { getGoals, sortGoals, upsertGoals, type GoalWithProgress } from "@/lib/data/goals";
+import { GOALS_SCHEMA_ID, goalInputSchema, goalIssues, type GoalInput } from "@/lib/goals/schema";
 
 /**
  * Tools for the AI coach (a Claude project connected as a custom connector).
@@ -190,6 +192,37 @@ async function bodyComposition(r: Range = {}) {
   };
 }
 
+/** One goal for the coach: definition, status and how far the athlete is. */
+function goalJson(g: GoalWithProgress) {
+  const p = g.progress;
+  return {
+    code: g.code,
+    title: g.title,
+    type: g.type,
+    exercise_id: g.exercise_id,
+    exercise_name: g.exerciseName,
+    target: g.target,
+    due: g.due,
+    status: g.status,
+    achieved_at: g.achieved_at,
+    note: g.note,
+    created_by: g.created_by,
+    created_on: g.created_day,
+    current: p.value === null ? null : round(p.value),
+    current_label: p.valueLabel || null,
+    target_label: p.targetLabel || null,
+    progress: p.fraction === null ? null : round(p.fraction, 2),
+    days_to_due: p.daysLeft,
+    ...(p.over !== undefined ? { over_limit: p.over } : {}),
+  };
+}
+
+const GOALS_NOTE =
+  "Goals are agreed with the athlete. Strength goals: current = best of the last 12 weeks, met by a workout from the day " +
+  "the goal was created (sets_reps_weight: in one workout; rpe_max counts only sets with a logged RPE). body_weight and " +
+  "waist_cm use the smoothed trend. progress is 0-1 (null = manual). Atlas marks met goals achieved by itself. " +
+  "Goals give no XP and never change the plan by themselves.";
+
 const COMPOSITION_NOTE =
   "Body composition comes from a Samsung Galaxy Watch (bioimpedance), entered by hand, usually once a week in the morning. " +
   "Single values are rough and swing with hydration; judge the trend over several weeks, not one reading. " +
@@ -204,7 +237,7 @@ export function registerCoachTools(server: McpServer) {
       description:
         "Start here. Today's date (Europe/Prague), the last finished workouts, days since the last one, " +
         "workouts per week, a running workout if any, the queue of planned workouts (titles, in order), " +
-        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), work sets per muscle group for the last 4 weeks " +
+        "when each muscle group was last trained, body weight trend, latest body composition (muscle, fat, waist), active goals with progress, work sets per muscle group for the last 4 weeks " +
         "and the game levels of the muscle groups (informative only, never a reason to change the plan).",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
@@ -212,15 +245,18 @@ export function registerCoachTools(server: McpServer) {
     () =>
       run(async () => {
         const today = todayKey();
-        const [finished, queue, active, sets, catalog, weight, composition, game] = await Promise.all([
+        const setsPromise = getProgressSets();
+        const goalsPromise = setsPromise.then((s) => getGoals(s.ok ? { sets: s.value } : {}));
+        const [finished, queue, active, sets, catalog, weight, composition, game, goals] = await Promise.all([
           getFinishedSessions(500),
           getQueue(),
           getActiveSession(),
-          getProgressSets(),
+          setsPromise,
           getCatalog(),
           bodyWeight(),
           bodyComposition(),
           gameOrNull(),
+          goalsPromise,
         ]);
         const workouts = unwrap(finished);
         const groupByCode = new Map(unwrap(catalog).map((e) => [e.code, e.muscleGroup]));
@@ -247,6 +283,17 @@ export function registerCoachTools(server: McpServer) {
           last_trained_by_muscle_group: lastByGroup(unwrap(sets), groupOf, today),
           body_weight: weight.summary,
           body_composition: composition.summary,
+          active_goals: goals.ok
+            ? sortGoals(goals.value.filter((g) => g.status === "active")).map((g) => ({
+                code: g.code,
+                title: g.title,
+                current_label: g.progress.valueLabel || null,
+                target_label: g.progress.targetLabel || null,
+                progress: g.progress.fraction === null ? null : round(g.progress.fraction, 2),
+                due: g.due,
+                days_to_due: g.progress.daysLeft,
+              }))
+            : null,
           weekly_work_sets: {
             note: "Work sets (no warm-ups, no skipped sets) per muscle group, by week starting Monday; last = this week.",
             weeks: weekly.weeks,
@@ -696,6 +743,68 @@ export function registerCoachTools(server: McpServer) {
         return json({ saved: { exercise_id: data[0].code, name: data[0].name, note: note || null } });
       }),
   );
+  server.registerTool(
+    "get_goals",
+    {
+      title: "Cíle",
+      description:
+        "The athlete's goals (atlas.goals/v1, see atlas-format.md) with status and how far the athlete is: current value, " +
+        "progress 0-1, days to the deadline, achieved_at. Default: all goals (active first); filter by status if needed.",
+      inputSchema: z.object({
+        status: z.enum(["active", "achieved", "dropped", "all"]).default("all"),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ status }) =>
+      run(async () => {
+        const goals = unwrap(await getGoals());
+        return json({
+          schema: GOALS_SCHEMA_ID,
+          today: todayKey(),
+          note: GOALS_NOTE,
+          goals: sortGoals(goals)
+            .filter((g) => status === "all" || g.status === status)
+            .map(goalJson),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "upsert_goals",
+    {
+      title: "Uložit cíle",
+      description:
+        "Adds new goals or updates existing ones by code (atlas.goals/v1, types and targets in atlas-format.md). " +
+        "Send each goal whole. Nothing is deleted: retire a goal with status 'dropped'. A missing status keeps the stored one " +
+        "(new goals start active). Only after the athlete agreed to the goals in the chat. " +
+        "Returns which goals were added, updated and which are achieved already.",
+      inputSchema: z.object({
+        goals: z.array(z.record(z.string(), z.unknown())).min(1).max(50).describe("Goals to add or change."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ goals }) =>
+      run(async () => {
+        const parsed: GoalInput[] = [];
+        const errors: string[] = [];
+        goals.forEach((g, i) => {
+          const r = goalInputSchema.safeParse(g);
+          if (r.success) parsed.push(r.data);
+          else errors.push(...goalIssues(r.error, `goals.${i}`));
+        });
+        if (errors.length) return fail(`Invalid goals:\n- ${errors.join("\n- ")}`);
+        const result = await upsertGoals(parsed, "coach");
+        if (!result.ok) return fail(`Goals rejected:\n- ${result.errors.join("\n- ")}`);
+        const after = unwrap(await getGoals());
+        const touched = new Set(parsed.map((g) => g.code));
+        return json({
+          added: result.value.added,
+          updated: result.value.updated,
+          goals: after.filter((g) => touched.has(g.code)).map(goalJson),
+        });
+      }),
+  );
+
   server.registerTool(
     "get_badges",
     {
