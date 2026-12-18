@@ -14,7 +14,6 @@ _Naposledy aktualizováno: 2026-12-18_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | [#PR](https://github.com/r0mber/project-atlas/pull/PR) | [31](features/31-mapa-svalu.md) | Otestovat na náhledu v telefonu, merge. Bez SQL |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -101,3 +100,4 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
 | US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |
+| US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | #55 | [31](features/31-mapa-svalu.md) |
