@@ -107,12 +107,19 @@ Vznikne po tréninku, export je na obrazovce Souhrn (`/historie/[id]`, viz `docs
     "pain": "trochu levé rameno",        // volitelné
     "note": "…"                          // volitelné
   },
+  "readiness": {                         // volitelné, připravenost 0–100 (spec 32)
+    "score": 64,
+    "source": "checkin",                 // checkin | watch, zdroje se nemíchají
+    "baseline": 58,                      // můj průměr ze stejného zdroje, null = málo dat
+    "diff_vs_baseline": 6
+  },
   "exercises": [                         // v pořadí, v jakém byly skutečně odcvičeny
     {
       "type": "strength",
       "name": "Bench press",
       "status": "done",                  // done | partial | skipped | replaced
       "replaced_with": "…",              // jen u replaced
+      "adjusted_sets": [ … ],            // volitelné, můj upravený plán před startem (spec 16); `planned` u sérií zůstává trenérův
       "sets": [
         {
           "kind": "working",
