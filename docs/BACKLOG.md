@@ -6,7 +6,7 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US62**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US63**
 
 _Naposledy aktualizováno: 2026-12-18_
 
@@ -30,10 +30,11 @@ Co musí Roman udělat ručně (účty, secrets, telefon, hodinky): [galaxy-watc
 | US39 | 4 | Kolo, běh a GPS (vzdálenost, tempo, převýšení, trasa) | ⏸️ |
 | US40 | 5 | Nadstavba: chytrá pauza, zátěž z tepu, ranní připravenost, týdenní zdravotní report, později HRV a varování před nemocí | ⏸️ |
 
-## ⭐ Chci (z inspirace jinými appkami)
+## ⭐ Chci
 
 | ID | Položka | Poznámka | SQL |
 |---|---|---|---|
+| US62 | Redesign celé appky | Plánováno. Začít znovu od současného stavu appky, ne ze starých mockupů z doby PR 3. Stránka **Profil** je přeplněná (váha, složení těla, pas, levely, partie, odznaky…) a musí se rozdělit a přeuspořádat. Zahrnout i US53 (layout obrazovky tréninku). | asi ne |
 
 ## ❓ K rozhodnutí
 
