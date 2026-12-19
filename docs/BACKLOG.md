@@ -95,7 +95,7 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US34 | Rychlost (Frankfurt, okamžité načítání) | #44 | [25](features/25-rychlost.md) |
 | US10 | Obvod pasu u měření těla | #45 | [26](features/26-obvod-pasu.md) |
 | US11 | Cíle s trenérem | #46 | [27](features/27-cile.md) |
-| US41 | Hlasové hlášení v pauze | #50 | [28](features/28-hlasove-hlaseni.md) |
+| US41 | Hlasové hlášení v pauze | #50, #66 | [28](features/28-hlasove-hlaseni.md) |
 | US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
 | US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |

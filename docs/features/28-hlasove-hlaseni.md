@@ -25,6 +25,7 @@ Pár sekund před koncem pauzy telefon česky řekne, co přijde: „10 sekund. 
 
 ## Oprava (US41, 2026-12-19)
 V produkci hlášení nebylo slyšet. Úpravy: `speak()` už nevolá `cancel()` těsně před `speak()` (Chrome takovou větu občas zahodí), před čtením volá `resume()` a drží odkaz na větu (Chrome ji jinak může uvolnit). Ikona reproduktoru v liště pauzy svítí barvou, když je hlášení zapnuté.
+V supersérii (dřep + shyby) se po dřepu ohlásil dřep, ačkoli obrazovka už ukazovala shyby. Logika výběru dalšího cviku je správná (ověřeno simulací), příčinou je nejspíš fronta řeči v Chrome na Androidu, která větu podrží a přehraje ji až u další pauzy. Proto se před každým hlášením fronta vyprázdní a věta, která začne hrát víc než 4 s po zadání, se zahodí.
 
 ## Omezení
 Čte jen s rozsvíceným displejem a otevřenou appkou (zámek obrazovky v tréninku drží Wake Lock). Na zamčeném telefonu prohlížeč hlas nepustí.
