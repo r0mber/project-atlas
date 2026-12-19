@@ -6,7 +6,7 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US63**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US64**
 
 _Naposledy aktualizováno: 2026-12-18_
 
@@ -43,6 +43,7 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
 | US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
 | US50 | Widget na plochu (Android) | Další trénink, série, level |
+| US63 | Skutečná pauza a délka série | Tlačítko „Začínám sérii“ po vypršení pauzy, aby appka měřila skutečnou pauzu i jak dlouho trvala každá série. Teď se pauza počítá od dokončení série k dokončení další, takže v ní je i provedení série. Roman 2026-12-19: zatím neimplementovat, jen zapsat. Znovu otevírá část US59. |
 
 ## 💤 Možná později
 
