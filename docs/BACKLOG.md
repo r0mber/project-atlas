@@ -6,7 +6,7 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US65**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US66**
 
 _Naposledy aktualizováno: 2026-12-18_
 
@@ -98,6 +98,7 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US10 | Obvod pasu u měření těla | #45 | [26](features/26-obvod-pasu.md) |
 | US11 | Cíle s trenérem | #46 | [27](features/27-cile.md) |
 | US41 | Hlasové hlášení v pauze | #50, #66 | [28](features/28-hlasove-hlaseni.md) |
+| US65 | Zkrátit pauzu o 10 s | #66 | [02](features/02-rezim-treninku.md) |
 | US61 | Cíle jako vlastní záložka, na Domů jen 3 nejbližší | #50 | [27](features/27-cile.md) |
 | US44 | Úroveň síly vůči tělesné váze (Progres › Síla) | #53 | [29](features/29-uroven-sily.md) |
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |

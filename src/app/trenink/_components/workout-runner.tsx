@@ -507,7 +507,7 @@ export function WorkoutRunner({
   const unsavedItems = Object.values(unsaved);
 
   return (
-    <div className={cn("flex flex-col gap-4", rest ? "pb-40" : "pb-4")}>
+    <div className={cn("flex flex-col gap-4", rest ? "pb-52" : "pb-4")}>
       {/* Header: back home (workout keeps running), title + total time, finish */}
       <header className="flex items-center gap-2">
         <Link
@@ -828,7 +828,15 @@ export function WorkoutRunner({
         <RestTimer
           rest={rest}
           cue={restCue(rest)}
-          onAdd={(s) => setRest((r) => (r ? { ...r, endsAt: Math.max(r.endsAt, Date.now()) + s * 1000 } : r))}
+          onAdd={(s) =>
+            setRest((r) => {
+              if (!r) return r;
+              const now = Date.now();
+              // Shortening can end the rest right away, never before "now".
+              const endsAt = s > 0 ? Math.max(r.endsAt, now) + s * 1000 : Math.max(now, r.endsAt + s * 1000);
+              return { ...r, endsAt };
+            })
+          }
           onSkip={() => setRest(null)}
         />
       ) : null}

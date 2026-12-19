@@ -15,7 +15,7 @@ Provede tréninkem z fronty: krátký check-in, pak cvik po cviku se sériemi p�
   - po posledních sériích „Přidat sérii navíc“ a „Další: …“,
   - kardio: čas, vzdálenost, průměrný a max. tep,
   - supersérie (stejné `group` v plánu) se střídají: výpady → plank → výpady → plank.
-- **Timer pauzy:** dole, spustí se po potvrzení série (pauza ze série, jinak z cviku, jinak 90 s; 0 = bez pauzy). „+30 s“, „Přeskočit“. Na konci vibrace a pípnutí. Přežije obnovení stránky.
+- **Timer pauzy:** dole, spustí se po potvrzení série (pauza ze série, jinak z cviku, jinak 90 s; 0 = bez pauzy). „−10 s“ a „+30 s“ (druhý řádek lišty, US65; zkrácení nejde pod nulu, pak pauza rovnou skončí), „Přeskočit“. Na konci vibrace a pípnutí. Přežije obnovení stránky.
 - **Dokončit:** souhrn (čas, série, hotové cviky), celkové RPE 1–10, poznámka pro trenéra, „Uložit trénink“. Dole „Zrušit trénink bez uložení“ (s potvrzením), trénink se vrátí do fronty.
 
 Během tréninku drží appka obrazovku rozsvícenou (Wake Lock), aby timer mohl zavibrovat. Při zamčeném telefonu prohlížeč JavaScript uspí, takže vibrace přijde až po odemčení (plné řešení až s offline režimem / nativní appkou).
