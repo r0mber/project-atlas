@@ -212,6 +212,16 @@ export function WorkoutRunner({
     !!challenge && challengeDueNow && (challengeOpen === current.id || !current.challengeRevealedAt);
   const challengeResult = challenge ? (evaluateChallenge(current, sets, { final: false })?.result ?? null) : null;
 
+  /**
+   * Voice cue for a rest: the exercise picked as next when the rest started (not the one
+   * being browsed). Its next planned set comes from the sets logged so far.
+   */
+  function restCue(r: Rest): ((leadS: number) => string) | null {
+    const target = exercises.find((e) => e.id === r.nextExerciseId) ?? (r.nextExerciseId ? undefined : current);
+    if (!target || target.skipped) return null;
+    return (leadS) => restCueText(leadS, target, sets, nextPlannedIndex(target, sets), displayName(target));
+  }
+
   // --- Actions ----------------------------------------------------------------
   function togglePlan() {
     const next = !planOpen;
@@ -299,6 +309,7 @@ export function WorkoutRunner({
         startedAt,
         endsAt: startedAt + restS * 1000,
         label: next && next.id !== current.id ? `další ${displayName(next)}` : displayName(current),
+        nextExerciseId: nextId,
       });
     } else {
       setRest(null);
@@ -496,7 +507,7 @@ export function WorkoutRunner({
   const unsavedItems = Object.values(unsaved);
 
   return (
-    <div className={cn("flex flex-col gap-4", rest ? "pb-40" : "pb-4")}>
+    <div className={cn("flex flex-col gap-4", rest ? "pb-52" : "pb-4")}>
       {/* Header: back home (workout keeps running), title + total time, finish */}
       <header className="flex items-center gap-2">
         <Link
@@ -816,12 +827,16 @@ export function WorkoutRunner({
       {rest ? (
         <RestTimer
           rest={rest}
-          cue={
-            current && !current.skipped
-              ? (leadS) => restCueText(leadS, current, sets, extraSet ? null : nextIndex, displayName(current))
-              : null
+          cue={restCue(rest)}
+          onAdd={(s) =>
+            setRest((r) => {
+              if (!r) return r;
+              const now = Date.now();
+              // Shortening can end the rest right away, never before "now".
+              const endsAt = s > 0 ? Math.max(r.endsAt, now) + s * 1000 : Math.max(now, r.endsAt + s * 1000);
+              return { ...r, endsAt };
+            })
           }
-          onAdd={(s) => setRest((r) => (r ? { ...r, endsAt: Math.max(r.endsAt, Date.now()) + s * 1000 } : r))}
           onSkip={() => setRest(null)}
         />
       ) : null}

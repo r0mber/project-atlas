@@ -74,18 +74,43 @@ export function czechVoice(): SpeechSynthesisVoice | null {
   );
 }
 
+/** Keeps the utterance alive: Chrome can garbage-collect it mid-sentence and stay silent. */
+let current: SpeechSynthesisUtterance | null = null;
+/** A cue that starts later than this is out of date. */
+const STALE_MS = 4000;
+
 /** Reads `text` out loud in Czech. Cuts off anything still being read. */
 export function speak(text: string) {
   if (!voiceSupported()) return;
   try {
     const synth = window.speechSynthesis;
-    synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "cs-CZ";
     const voice = czechVoice();
     if (voice) utterance.voice = voice;
     utterance.rate = 1.05;
-    synth.speak(utterance);
+    utterance.onend = () => {
+      if (current === utterance) current = null;
+    };
+    // Chrome on Android can hold an utterance in its queue and play it much later,
+    // e.g. at the next rest. A late cue names the wrong exercise, so drop it.
+    const createdAt = Date.now();
+    utterance.onstart = () => {
+      if (current !== utterance || Date.now() - createdAt > STALE_MS) synth.cancel();
+    };
+    current = utterance;
+    const start = () => {
+      // Chrome on Android can be left "paused" after the app was in the background.
+      synth.resume();
+      synth.speak(utterance);
+    };
+    if (synth.speaking || synth.pending || synth.paused) {
+      synth.cancel();
+      // speak() right after cancel() is sometimes dropped by Chrome.
+      setTimeout(start, 100);
+    } else {
+      start();
+    }
   } catch {
     // Speech is a bonus; the beep and vibration still work.
   }
@@ -100,10 +125,11 @@ export function primeVoice() {
   if (primed || !voiceSupported()) return;
   primed = true;
   try {
+    window.speechSynthesis.getVoices();
     const utterance = new SpeechSynthesisUtterance(" ");
     utterance.volume = 0;
+    utterance.lang = "cs-CZ";
     window.speechSynthesis.speak(utterance);
-    window.speechSynthesis.getVoices();
   } catch {
     primed = false;
   }

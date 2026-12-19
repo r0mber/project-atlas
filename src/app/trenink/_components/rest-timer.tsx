@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Plus, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { BellRing, Minus, Plus, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { saveVoiceSettings, speak, useVoiceSettings } from "@/lib/voice";
 import { fmtClock } from "./format";
 
-export type Rest = { startedAt: number; endsAt: number; label: string };
+export type Rest = {
+  startedAt: number;
+  endsAt: number;
+  label: string;
+  /** Exercise that comes after this rest (picked when the rest started); the voice cue names it. */
+  nextExerciseId?: string;
+};
 
 /** Current time, ticking while `active`. */
 export function useNow(active: boolean, intervalMs = 1000) {
@@ -93,6 +100,7 @@ export function RestTimer({
   rest: Rest;
   /** Builds the spoken text for a given lead time; null = nothing to announce. */
   cue: ((leadS: number) => string) | null;
+  /** Moves the end by `seconds` (negative = shorter). */
   onAdd: (seconds: number) => void;
   onSkip: () => void;
 }) {
@@ -154,16 +162,12 @@ export function RestTimer({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-12 rounded-2xl text-muted-foreground"
+                className={cn("size-12 rounded-2xl", voice.on ? "text-primary" : "text-muted-foreground")}
                 onClick={() => saveVoiceSettings({ on: !voice.on })}
                 aria-label={voice.on ? "Vypnout hlasové hlášení" : "Zapnout hlasové hlášení"}
                 aria-pressed={voice.on}
               >
                 {voice.on ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-              </Button>
-              <Button variant="secondary" className="h-12 rounded-2xl px-3.5 text-base" onClick={() => onAdd(30)}>
-                <Plus aria-hidden="true" />
-                30 s
               </Button>
               <Button
                 variant="secondary"
@@ -177,6 +181,28 @@ export function RestTimer({
             </>
           )}
         </div>
+        {done ? null : (
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              className="h-11 rounded-2xl text-base tabular-nums"
+              onClick={() => onAdd(-10)}
+              aria-label="Zkrátit pauzu o 10 sekund"
+            >
+              <Minus aria-hidden="true" />
+              10 s
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-11 rounded-2xl text-base tabular-nums"
+              onClick={() => onAdd(30)}
+              aria-label="Prodloužit pauzu o 30 sekund"
+            >
+              <Plus aria-hidden="true" />
+              30 s
+            </Button>
+          </div>
+        )}
         <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
           <div
             className="h-full rounded-full bg-brand-gradient transition-[width] duration-300 ease-linear"
