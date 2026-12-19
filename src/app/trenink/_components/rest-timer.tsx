@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRing, Plus, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { saveVoiceSettings, speak, useVoiceSettings } from "@/lib/voice";
 import { fmtClock } from "./format";
 
@@ -154,7 +155,7 @@ export function RestTimer({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-12 rounded-2xl text-muted-foreground"
+                className={cn("size-12 rounded-2xl", voice.on ? "text-primary" : "text-muted-foreground")}
                 onClick={() => saveVoiceSettings({ on: !voice.on })}
                 aria-label={voice.on ? "Vypnout hlasové hlášení" : "Zapnout hlasové hlášení"}
                 aria-pressed={voice.on}
