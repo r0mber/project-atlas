@@ -6,9 +6,9 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US63**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US67**
 
-_Naposledy aktualizováno: 2026-12-18_
+_Naposledy aktualizováno: 2026-12-19_
 
 ## 🔧 Rozpracováno
 
@@ -101,4 +101,5 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |
 | US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | #55 | [31](features/31-mapa-svalu.md) |
 | US45 | Tréninková zátěž (session RPE × minuty, ACWR, graf, konektor `get_training_load`). Později TRIMP z tepu (s hodinkami) | #60 | [33](features/33-treninkova-zatez.md) |
+| US66 | Proklik z výzvy na cvik v souhrnu tréninku (i z Profilu), u cviku text a výsledek výzvy | #67 | [19](features/19-gamifikace.md) |
 | US46 | Skóre připravenosti z check-inu (zdroj z hodinek přibude po US37) | #59 | [32](features/32-pripravenost.md) |

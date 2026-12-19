@@ -30,9 +30,10 @@ Trénink se nikdy nepřizpůsobuje hře. Trenér plánuje jen podle dat a dohodn
 - **Výzvy od trenéra**: volitelné pole `challenge` u cviku v plánu (nejvýš 2 na trénink). V režimu tréninku se ukáže karta „Výzva od trenéra“ na začátku cviku (`reveal: "start"`) nebo po n-té pracovní sérii (`{"after_set": n}`). Kartu jde znovu otevřít čipem u cviku. Splnění appka pozná sama z dat (u typu `manual` tlačítky Splnil/Nesplnil) a ukáže krátké oznámení. Nahrazený cvik = výzva zrušena, vynechaný = nedosaženo.
 
 ## Obrazovky
-- **Souhrn tréninku** má dvě stránky (přepínač nahoře, `?stranka=xp`): **Vysvědčení** beze změny a **XP a postup**. Na druhé je karta „+N XP“ s rozpisem, týdnem, pruhem úrovně, novými odznaky a výsledky výzev, dál můj profil teď (úroveň, série), vlastnosti a 3 odznaky, ke kterým mám nejblíž.
+- **Souhrn tréninku** má dvě stránky (přepínač nahoře, `?stranka=xp`): **Vysvědčení** beze změny a **XP a postup**. Na druhé je karta „+N XP“ s rozpisem, týdnem, pruhem úrovně, novými odznaky a výsledky výzev (každá výzva je odkaz na svůj cvik na stránce Vysvědčení, US66), dál můj profil teď (úroveň, série), vlastnosti a 3 odznaky, ke kterým mám nejblíž.
 - **Domů**: proužek s úrovní, XP, sérií a tečkami týdne (odkaz na Profil); pod partiemi řádek se zanedbanými partiemi.
-- **Profil** (nová záložka dole): úroveň a titul, série, XP po týdnech, radar vlastností, partie s úrovněmi, odznaky s postupem, výzvy od trenéra.
+- **Profil** (nová záložka dole): úroveň a titul, série, XP po týdnech, radar vlastností, partie s úrovněmi, odznaky s postupem, výzvy od trenéra (odkaz rovnou na cvik v souhrnu tréninku).
+- **Proklik z výzvy na cvik (US66)**: výzva na stránce XP a postup i v Profilu vede na Vysvědčení k cviku, kterého se týkala (kotva `#cvik-<id>`, cvik se zvýrazní rámečkem). U cviku je řádek „Výzva: název · výsledek“ a text výzvy (co bylo cílem), takže pod ním jdou hned porovnat zapsané série.
 - **Nastavení › Hra**: zapnout/vypnout zobrazení, týdenní cíl, pauza tento týden, partie ve hře.
 - **Režim tréninku**: karta výzvy, čip „Výzva“ u cviku, oznámení „Výzva splněna“.
 
