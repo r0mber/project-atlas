@@ -14,7 +14,6 @@ _Naposledy aktualizováno: 2026-12-19_
 
 | ID | Položka | PR | Spec | Co zbývá |
 |---|---|---|---|---|
-| US66 | Proklik z výzvy na cvik v souhrnu tréninku | (toto PR) | [19](features/19-gamifikace.md) | Otestovat na náhledu |
 | US35 | Noční zálohy produkční DB | [#29](https://github.com/r0mber/project-atlas/pull/29) (draft) | `ZALOHY.md` (v PR) | Odloženo k fázi Galaxy Watch. Potřebuje secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE` |
 
 ## ⏸️ Čeká: Galaxy Watch (schválený směr)
@@ -102,4 +101,5 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US43 | Měsíční a roční rekapitulace (Historie › Rekapitulace) | #54 | [30](features/30-rekapitulace.md) |
 | US42 + US48 | Mapa svalů s regenerací a výraznější levely partií (Profil › Partie) | #55 | [31](features/31-mapa-svalu.md) |
 | US45 | Tréninková zátěž (session RPE × minuty, ACWR, graf, konektor `get_training_load`). Později TRIMP z tepu (s hodinkami) | #60 | [33](features/33-treninkova-zatez.md) |
+| US66 | Proklik z výzvy na cvik v souhrnu tréninku (i z Profilu), u cviku text a výsledek výzvy | #67 | [19](features/19-gamifikace.md) |
 | US46 | Skóre připravenosti z check-inu (zdroj z hodinek přibude po US37) | #59 | [32](features/32-pripravenost.md) |
