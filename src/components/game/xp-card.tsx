@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Flame, Zap } from "lucide-react";
+import { ChevronRight, Flame, Zap } from "lucide-react";
 import type { SessionGame } from "@/lib/game/engine";
 import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
 import { XP } from "@/lib/game/levels";
@@ -8,7 +8,16 @@ import { BadgeMedal } from "./badge-icon";
 import { XpBar, fmtXp } from "./level-ring";
 
 /** XP of one workout on its summary: breakdown, level bar, week, new badges and challenges. */
-export function XpCard({ game, latest }: { game: SessionGame; latest: boolean }) {
+export function XpCard({
+  game,
+  latest,
+  exerciseHref,
+}: {
+  game: SessionGame;
+  latest: boolean;
+  /** Where a challenge links to: its exercise on the summary, to check the sets. */
+  exerciseHref?: (exerciseId: string) => string;
+}) {
   const { xp, after, before } = game;
   const levelUp = after.level > before.level;
   const rows = [
@@ -89,20 +98,37 @@ export function XpCard({ game, latest }: { game: SessionGame; latest: boolean })
         </div>
       ) : null}
 
-      {game.challenges.map((c) => (
-        <div key={c.exerciseId} className="flex items-start gap-3 rounded-2xl bg-secondary p-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Zap className="size-[18px]" aria-hidden="true" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-sm font-semibold">Výzva: {c.challenge.title}</span>
-            <span className="text-xs text-muted-foreground">
-              {c.exerciseName} · {CHALLENGE_RESULT_LABEL[c.result]}
-              {c.xp ? ` · +${c.xp} XP` : c.result === "failed" ? ", bez ztráty XP" : ""}
+      {game.challenges.map((c) => {
+        const body = (
+          <>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <Zap className="size-[18px]" aria-hidden="true" />
             </span>
-          </span>
-        </div>
-      ))}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-semibold">Výzva: {c.challenge.title}</span>
+              <span className="text-xs text-muted-foreground">
+                {c.exerciseName} · {CHALLENGE_RESULT_LABEL[c.result]}
+                {c.xp ? ` · +${c.xp} XP` : c.result === "failed" ? ", bez ztráty XP" : ""}
+              </span>
+            </span>
+          </>
+        );
+        return exerciseHref ? (
+          <Link
+            key={c.exerciseId}
+            href={exerciseHref(c.exerciseId)}
+            aria-label={`Výzva: ${c.challenge.title}. Zobrazit série cviku ${c.exerciseName}`}
+            className="flex min-h-11 items-center gap-3 rounded-2xl bg-secondary p-3"
+          >
+            {body}
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        ) : (
+          <div key={c.exerciseId} className="flex items-start gap-3 rounded-2xl bg-secondary p-3">
+            {body}
+          </div>
+        );
+      })}
     </section>
   );
 }

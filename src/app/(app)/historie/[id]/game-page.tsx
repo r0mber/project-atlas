@@ -9,7 +9,17 @@ import type { GameState, SessionGame } from "@/lib/game/engine";
 const weeks = (n: number) => (n === 1 ? "týden" : n >= 2 && n <= 4 ? "týdny" : "týdnů");
 
 /** Second page of the workout summary: how the workout went in the game (spec 19). */
-export function SessionGamePage({ state, game, latest }: { state: GameState; game: SessionGame; latest: boolean }) {
+export function SessionGamePage({
+  state,
+  game,
+  latest,
+  exerciseHref,
+}: {
+  state: GameState;
+  game: SessionGame;
+  latest: boolean;
+  exerciseHref: (exerciseId: string) => string;
+}) {
   const { level, streak } = state;
   const next = state.badges
     .filter((b) => !b.earnedAt && !b.badge.hidden && b.progress)
@@ -18,7 +28,7 @@ export function SessionGamePage({ state, game, latest }: { state: GameState; gam
 
   return (
     <div className="flex flex-col gap-5">
-      <XpCard game={game} latest={latest} />
+      <XpCard game={game} latest={latest} exerciseHref={exerciseHref} />
 
       <GroupGainsCard gains={game.groups} />
 

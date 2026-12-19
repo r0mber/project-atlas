@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, CircleCheck, MessageSquareQuote, Trophy } from "lucide-react";
+import { ChevronLeft, CircleCheck, MessageSquareQuote, Trophy, Zap } from "lucide-react";
 import { getCoachReview, getDaysSinceLast, getPastSessions, getSession, type CoachReview } from "@/lib/data/workout-sessions";
 import { getCatalog } from "@/lib/data/exercises";
 import { getProgressSets } from "@/lib/data/progress";
@@ -29,6 +29,7 @@ import { ExportPanel } from "./export-panel";
 import { SummaryView } from "./summary-view";
 import { getGame } from "@/lib/data/game";
 import { protocolGame } from "@/lib/game/engine";
+import { CHALLENGE_RESULT_LABEL, exerciseAnchor } from "@/lib/game/challenges";
 import { SessionGamePage } from "./game-page";
 import { getReadinessReadings } from "@/lib/data/readiness";
 import { checkinReadiness, snapshot } from "@/lib/readiness";
@@ -104,6 +105,8 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
     return `/historie/${session.id}${s ? `?${s}` : ""}`;
   };
   const text = protocolToText(protocol);
+  // Link from a challenge on the XP page to its exercise on the first page.
+  const exerciseHref = (exerciseId: string) => `${tabHref(false)}#${exerciseAnchor(exerciseId)}`;
 
   return (
     <>
@@ -175,7 +178,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         {!game.ok ? <ErrorBox text={game.error} /> : null}
 
         {gamePage && sessionGame && state ? (
-          <SessionGamePage state={state} game={sessionGame} latest={latest} />
+          <SessionGamePage state={state} game={sessionGame} latest={latest} exerciseHref={exerciseHref} />
         ) : (
         <>
         {summary ? (
@@ -193,7 +196,7 @@ export default async function WorkoutSummaryPage({ params, searchParams }: PageP
         )}
         {review ? <Review review={review} /> : null}
         <ExportPanel json={json} text={text} title={protocol.workout_title} />
-        <Exercises protocol={protocol} />
+        <Exercises protocol={protocol} challengeTexts={session.exercises.map((ex) => ({ id: ex.id, text: ex.challenge?.text }))} />
 
         <section className="flex flex-col gap-2 rounded-3xl bg-card p-5 text-sm">
           <h2 className="font-heading text-lg font-bold">Check-in a poznámky</h2>
@@ -272,15 +275,30 @@ function Stats({ protocol }: { protocol: Protocol }) {
   );
 }
 
-function Exercises({ protocol }: { protocol: Protocol }) {
+function Exercises({
+  protocol,
+  challengeTexts,
+}: {
+  protocol: Protocol;
+  /** Session exercise ids and challenge texts, in the same order as protocol.exercises. */
+  challengeTexts: { id: string; text?: string }[];
+}) {
   return (
     <section className="flex flex-col gap-2.5">
       <h2 className="text-[13px] font-semibold text-muted-foreground">Cviky v pořadí, jak jsi je odcvičil</h2>
       <ol className="flex flex-col gap-2">
         {protocol.exercises.map((ex, i) => {
           const off = ex.status === "skipped";
+          const ref = challengeTexts[i];
           return (
-            <li key={`${i}-${ex.name}`} className={cn("flex flex-col gap-2 rounded-2xl bg-card px-4 py-3", off && "opacity-60")}>
+            <li
+              key={`${i}-${ex.name}`}
+              id={ref ? exerciseAnchor(ref.id) : undefined}
+              className={cn(
+                "flex scroll-mt-4 flex-col gap-2 rounded-2xl bg-card px-4 py-3 target:ring-2 target:ring-primary",
+                off && "opacity-60",
+              )}
+            >
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">{ex.replaced_with ?? ex.name}</span>
                 <span className={cn("shrink-0 text-xs", ex.status === "done" ? "text-primary" : "text-muted-foreground")}>
@@ -349,6 +367,22 @@ function Exercises({ protocol }: { protocol: Protocol }) {
                 </ul>
               ) : null}
 
+              {ex.challenge ? (
+                <div className="flex items-start gap-2 rounded-xl bg-secondary px-3 py-2 text-xs">
+                  <Zap className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span>
+                      <span className="font-semibold">Výzva: {ex.challenge.title}</span>
+                      <span className={ex.challenge.result === "completed" ? "text-primary" : "text-muted-foreground"}>
+                        {" "}
+                        · {CHALLENGE_RESULT_LABEL[ex.challenge.result]}
+                        {ex.challenge.xp_awarded ? ` · +${ex.challenge.xp_awarded} XP` : ""}
+                      </span>
+                    </span>
+                    {ref?.text ? <span className="text-muted-foreground">{ref.text}</span> : null}
+                  </span>
+                </div>
+              ) : null}
               {ex.pain ? <p className="text-xs text-destructive">Bolest: {ex.pain}</p> : null}
               {ex.status === "skipped" && ex.skip_note ? (
                 <p className="text-xs text-muted-foreground">{ex.skip_note}</p>

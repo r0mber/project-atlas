@@ -4,6 +4,9 @@ import type { SessionExercise, SessionSet } from "@/lib/workout/types";
 
 /** Shared between server (summary, protocol, game) and client (workout mode). */
 
+/** Element id of an exercise on the workout summary (links from challenges). */
+export const exerciseAnchor = (exerciseId: string) => `cvik-${exerciseId}`;
+
 export type ChallengeResult = "completed" | "failed" | "void" | "not_reached" | "pending";
 
 export type ChallengeOutcome = {

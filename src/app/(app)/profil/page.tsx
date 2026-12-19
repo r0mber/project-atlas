@@ -13,7 +13,7 @@ import { Waist } from "@/components/progress/waist";
 import { MeasurementEntry } from "./_components/measurement-entry";
 import { getBodyMeasurements, getBodyWeights } from "@/lib/data/progress";
 import { smoothWeights, trendChange, weightsByDay } from "@/lib/progress/body";
-import { CHALLENGE_RESULT_LABEL } from "@/lib/game/challenges";
+import { CHALLENGE_RESULT_LABEL, exerciseAnchor } from "@/lib/game/challenges";
 import { TIER_LABEL } from "@/lib/game/badges";
 import { GROUP_XP_PER_SET } from "@/lib/game/levels";
 import { MuscleMap } from "@/components/game/muscle-map";
@@ -235,7 +235,7 @@ export default async function ProfilePage() {
             <ul className="flex flex-col gap-2">
               {challenges.slice(0, 20).map((c) => (
                 <li key={`${c.sessionId}-${c.exerciseId}`} className="flex items-baseline justify-between gap-3 text-sm">
-                  <Link href={`/historie/${c.sessionId}`} className="min-w-0">
+                  <Link href={`/historie/${c.sessionId}#${exerciseAnchor(c.exerciseId)}`} className="min-w-0">
                     <span className="block truncate">{c.challenge.title}</span>
                     <span className="block text-xs text-muted-foreground">
                       {shortDay(pragueDay(c.startedAt))} · {c.exerciseName}
