@@ -7,7 +7,13 @@ import { cn } from "@/lib/utils";
 import { saveVoiceSettings, speak, useVoiceSettings } from "@/lib/voice";
 import { fmtClock } from "./format";
 
-export type Rest = { startedAt: number; endsAt: number; label: string };
+export type Rest = {
+  startedAt: number;
+  endsAt: number;
+  label: string;
+  /** Exercise that comes after this rest (picked when the rest started); the voice cue names it. */
+  nextExerciseId?: string;
+};
 
 /** Current time, ticking while `active`. */
 export function useNow(active: boolean, intervalMs = 1000) {
