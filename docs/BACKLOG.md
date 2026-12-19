@@ -6,7 +6,7 @@ Jeden seznam všeho, co je hotové, rozpracované a co se chystá. Každé PR ho
 
 Pořadí SQL u PR s migrací: **SQL v test DB → otestovat náhled → SQL v prod → merge.**
 
-**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US64**
+**ID:** každá položka má stálé ID `USn`, které se nikdy nemění ani znovu nepoužívá (ani když se položka zruší nebo přesune). US1–US11 jsou původní návrhy trenéra (US7 se v repu nedohledalo, číslo zůstává rezervované). Nová položka dostane další volné ID. **Další volné ID: US65**
 
 _Naposledy aktualizováno: 2026-12-18_
 
@@ -43,6 +43,7 @@ Analýza: [galaxy-watch/ANALYZA.md](galaxy-watch/ANALYZA.md), plán: [galaxy-wat
 | US47 | Mince a obchod s odměnami | Mince za level, odznak a týden série; vlastní odměny s cenou, „Koupit“, historie |
 | US49 | Automatické testy | Playwright v GitHub Actions na náhledu s test DB |
 | US50 | Widget na plochu (Android) | Další trénink, série, level |
+| US64 | Živý coach v tréninku | Po zapsané sérii hned odpoví textem nebo hlasem (Claude API ze serverové route, systémový prompt podle instrukcí trenérského projektu, kontext: plán, dnešní série, minule). Roman 2026-12-19: nápad, zatím neimplementovat. **Paywall:** potřebuje API klíč z console.anthropic.com s předplaceným kreditem; platí se podle spotřeby tokenů, zvlášť od předplatného Claude (Pro/Max API nepokrývá). Odhad pro ~20 sérií za trénink s cachováním kontextu: Claude Opus 5.5 (4/20 USD za 1M tokenů vstup/výstup) zhruba 3–7 Kč za trénink, Claude Sonnet 5.5 (2/10 USD) asi polovina, Claude Haiku 5.5 (0,10/0,50 USD) pod 1 Kč. Hlas přes čtení v telefonu (jako US41) je zdarma. Vědomá výjimka z pravidla, že Atlas nic nedoporučuje: mluví coach, ne appka. |
 | US63 | Skutečná pauza a délka série | Tlačítko „Začínám sérii“ po vypršení pauzy, aby appka měřila skutečnou pauzu i jak dlouho trvala každá série. Teď se pauza počítá od dokončení série k dokončení další, takže v ní je i provedení série. Roman 2026-12-19: zatím neimplementovat, jen zapsat. Znovu otevírá část US59. |
 
 ## 💤 Možná později
